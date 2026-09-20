@@ -1,7 +1,5 @@
 package io.github.cavenightingale.essentials;
 
-import static io.github.cavenightingale.essentials.Essentials.LOGGER;
-
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.FileReader;
@@ -13,16 +11,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.PlayerManager;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-
 import com.google.gson.reflect.TypeToken;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 
+import static io.github.cavenightingale.essentials.Essentials.LOGGER;
 import io.github.cavenightingale.essentials.commands.EssPermCommand;
 import io.github.cavenightingale.essentials.commands.HomeCommand;
 import io.github.cavenightingale.essentials.commands.ManCommand;
@@ -31,9 +24,14 @@ import io.github.cavenightingale.essentials.commands.ServerEssentialsCommand;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.commands.WarpCommand;
 import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 public class EssentialsCommands {
-	public static void onCommandRegister(CommandDispatcher<ServerCommandSource> dispatcher, boolean b) {
+	public static void onCommandRegister(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {
 		WarpCommand.register(dispatcher);
 		HomeCommand.register(dispatcher);
 		TpaCommand.register(dispatcher);
@@ -48,15 +46,15 @@ public class EssentialsCommands {
 		});
 	}
 
-	public static void registerAliases(CommandDispatcher<ServerCommandSource> dispatcher, String[][]args) {
+	public static void registerAliases(CommandDispatcher<CommandSourceStack> dispatcher, String[][]args) {
 		for(String[] alias: args) {
-			dispatcher.register(CommandManager.literal(alias[0]).redirect(dispatcher.getRoot().getChild(alias[1])));
+			dispatcher.register(Commands.literal(alias[0]).redirect(dispatcher.getRoot().getChild(alias[1])));
 		}
 	}
 
 	public static void loadPermission(MinecraftServer server) {
 		// does not apply this in onInitialize to ensure commands are fully registered
-		CommandNode<?> root = server.getCommandManager().getDispatcher().getRoot();
+		CommandNode<?> root = server.getCommands().getDispatcher().getRoot();
 		try (Reader reader = new BufferedReader(new FileReader("config/Essentials/permission.json", StandardCharsets.UTF_8))) {
 			HashMap<String, String> perms = Essentials.GSON.fromJson(reader, new TypeToken<HashMap<String, String>>(){}.getType());
 			for(Map.Entry<String, String> permNode : perms.entrySet()) {
@@ -88,7 +86,7 @@ public class EssentialsCommands {
 	}
 
 	public static void saveCommandPermissions(MinecraftServer server) {
-		CommandNode<?> root = server.getCommandManager().getDispatcher().getRoot();
+		CommandNode<?> root = server.getCommands().getDispatcher().getRoot();
 		HashMap<String, String> map = new HashMap<>();
 		for(CommandNode<?>  child : root.getChildren()) {
 			saveCommandPermissions(child, child.getName(), map);
@@ -101,9 +99,8 @@ public class EssentialsCommands {
 	}
 
 	public static void resendCommandTree(MinecraftServer server) {
-		PlayerManager playerManager = server.getPlayerManager();
-		for(ServerPlayerEntity player : playerManager.getPlayerList()) {
-			playerManager.sendCommandTree(player);
+		for(ServerPlayer player : server.getPlayerList().getPlayers()) {
+			server.getCommands().sendCommands(player);
 		}
 	}
 }

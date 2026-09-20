@@ -1,11 +1,7 @@
 package io.github.cavenightingale.essentials.mixin;
 
-import com.mojang.brigadier.tree.CommandNode;
-import io.github.cavenightingale.essentials.misc.CommandSourceWithOutput;
-import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
-import me.lucko.fabric.api.permissions.v0.Permissions;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.command.ServerCommandSource;
+import java.util.function.Predicate;
+
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -13,7 +9,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.function.Predicate;
+import com.mojang.brigadier.tree.CommandNode;
+
+import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
+import me.lucko.fabric.api.permissions.v0.Permissions;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 
 @Mixin(value = CommandNode.class, remap = false)
 public class CommandNodeMixin implements CommandNodeWithPermission {
@@ -32,8 +33,8 @@ public class CommandNodeMixin implements CommandNodeWithPermission {
 
 	@Inject(method = "canUse", at = @At("HEAD"), cancellable = true)
 	public void canUse(Object source, CallbackInfoReturnable<Boolean> cir) {
-		if(source instanceof ServerCommandSource src && permissionNode != null && ((CommandSourceWithOutput) src).serveressentials_getOutput() instanceof PlayerEntity) {
-			cir.setReturnValue(Permissions.check(src, permissionNode) && requirement.test(src.withLevel(5)));
+		if(source instanceof CommandSourceStack src && permissionNode != null && src.isPlayer()) {
+			cir.setReturnValue(Permissions.check(src, permissionNode) && requirement.test(src.withPermission(LevelBasedPermissionSet.OWNER)));
 		}
 	}
 }

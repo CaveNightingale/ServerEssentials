@@ -1,50 +1,60 @@
 package io.github.cavenightingale.essentials.utils.text;
 
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.HoverEvent;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.text.TranslatableText;
-import net.minecraft.util.Formatting;
+import java.net.URI;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.world.item.ItemStackTemplate;
 
 public class TextLibrary {
 	public static void openStyles(TextRuntime runtime) {
-		runtime.put("translate", (env, cb, args) -> TextLike.text(new TranslatableText(env.invoke(cb).toString())));
+		runtime.put("translate", (env, cb, args) -> TextLike.text(Component.translatable(env.invoke(cb).toString())));
 		runtime.put("color", (env, cb, args) -> {
 			if (args.length != 1) {
 				throw new TextRuntime.TextRuntimeException("Too many or too few arguments for \\color(color){}");
 			}
-			TextColor color = TextColor.parse(env.invoke(args[0]).toString().trim());
-			return env.invoke(cb).apply(t -> t.styled(s -> s.withColor(color)));
+			TextColor color = TextColor.parseColor(env.invoke(args[0]).toString().trim()).result()
+					.orElseThrow(() -> new TextRuntime.TextRuntimeException("Invalid color"));
+			return env.invoke(cb).apply(t -> t.withStyle(s -> s.withColor(color)));
 		});
 		runtime.put("format", (env, cb, args) -> {
 			TextLike result = env.invoke(cb);
 			for (TextFunction arg : args) {
 				switch (env.invoke(arg).toString().trim()) {
-					case "obfuscated" -> result.apply(t -> t.formatted(Formatting.OBFUSCATED));
-					case "bold" -> result.apply(t -> t.formatted(Formatting.BOLD));
-					case "strikethrough" -> result.apply(t -> t.formatted(Formatting.STRIKETHROUGH));
-					case "underline" -> result.apply(t -> t.formatted(Formatting.UNDERLINE));
-					case "italic" -> result.apply(t -> t.formatted(Formatting.ITALIC));
+					case "obfuscated" -> result.apply(t -> t.withStyle(ChatFormatting.OBFUSCATED));
+					case "bold" -> result.apply(t -> t.withStyle(ChatFormatting.BOLD));
+					case "strikethrough" -> result.apply(t -> t.withStyle(ChatFormatting.STRIKETHROUGH));
+					case "underline" -> result.apply(t -> t.withStyle(ChatFormatting.UNDERLINE));
+					case "italic" -> result.apply(t -> t.withStyle(ChatFormatting.ITALIC));
 					default -> throw new TextRuntime.TextRuntimeException("Unknown formatting");
 				}
 			}
 			return result;
 		});
 		// put all the formatting characters
-		for (Formatting formatting : Formatting.values()) {
-			runtime.put(String.valueOf(formatting.getCode()), (env, cb, args) -> env.invoke(cb).apply(t -> t.formatted(formatting)));
+		for (ChatFormatting formatting : ChatFormatting.values()) {
+			runtime.put(String.valueOf(formatting.getChar()), (env, cb, args) -> env.invoke(cb).apply(t -> t.withStyle(formatting)));
 		}
 		// click events
 		for (ClickEvent.Action clickAction : ClickEvent.Action.values()) {
-			runtime.put(clickAction.getName(), (env, cb, args) -> {
+			runtime.put(clickAction.getSerializedName(), (env, cb, args) -> {
 				if (args.length != 1) {
 					throw new TextRuntime.TextRuntimeException(
-							"Too many or too few arguments for \\" + clickAction.getName() + "(value){}");
+							"Too many or too few arguments for \\" + clickAction.getSerializedName() + "(value){}");
 				}
 				String value = env.invoke(args[0]).toString();
-				return env.invoke(cb)
-						.apply(t -> t.styled(s -> s.withClickEvent(new ClickEvent(clickAction, value))));
+				ClickEvent event = switch (clickAction) {
+					case OPEN_URL -> new ClickEvent.OpenUrl(URI.create(value));
+					case OPEN_FILE -> new ClickEvent.OpenFile(value);
+					case RUN_COMMAND -> new ClickEvent.RunCommand(value);
+					case SUGGEST_COMMAND -> new ClickEvent.SuggestCommand(value);
+					case CHANGE_PAGE -> new ClickEvent.ChangePage(Integer.parseInt(value));
+					case COPY_TO_CLIPBOARD -> new ClickEvent.CopyToClipboard(value);
+					default -> throw new TextRuntime.TextRuntimeException("Unsupported click action " + clickAction.getSerializedName());
+				};
+				return env.invoke(cb).apply(t -> t.withStyle(s -> s.withClickEvent(event)));
 			});
 		}
 		// hover events
@@ -52,17 +62,17 @@ public class TextLibrary {
 			if (args.length != 1) {
 				throw new TextRuntime.TextRuntimeException("Too many or too few arguments for \\hover_text(value){}");
 			}
-			Text text = env.invoke(args[0]).toText();
+			Component text = env.invoke(args[0]).toText();
 			return env.invoke(cb)
-					.apply(t -> t.styled(s -> s.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, text))));
+					.apply(t -> t.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(text))));
 		});
 		runtime.put("hover_entity", (env, cb, args) -> {
 			if (args.length != 1) {
 				throw new TextRuntime.TextRuntimeException("Too many or too few arguments for \\hover_entity(value){}");
 			}
 			if (env.invoke(args[0]) instanceof TextLike.EntityTextLike entity) {
-				return env.invoke(cb).apply(t -> t.styled(
-						s -> s.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ENTITY, entity.content()))));
+				return env.invoke(cb).apply(t -> t.withStyle(
+						s -> s.withHoverEvent(new HoverEvent.ShowEntity(entity.content()))));
 			} else {
 				throw new TextRuntime.TextRuntimeException("The value of hover_entity must be entity");
 			}
@@ -72,8 +82,8 @@ public class TextLibrary {
 				throw new TextRuntime.TextRuntimeException("Too many or too few arguments for \\hover_entity(value){}");
 			}
 			if (env.invoke(args[0]) instanceof TextLike.ItemStackTextLike item) {
-				return env.invoke(cb).apply(t -> t.styled(
-						s -> s.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ITEM, item.content()))));
+				return env.invoke(cb).apply(t -> t.withStyle(
+						s -> s.withHoverEvent(new HoverEvent.ShowItem(ItemStackTemplate.fromNonEmptyStack(item.stack())))));
 			} else {
 				throw new TextRuntime.TextRuntimeException("The value of hover_item must be entity");
 			}

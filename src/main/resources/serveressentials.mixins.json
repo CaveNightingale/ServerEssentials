@@ -2,28 +2,21 @@
   "required": true,
   "minVersion": "0.8",
   "package": "io.github.cavenightingale.essentials.mixin",
-  "compatibilityLevel": "JAVA_17",
-  "plugin": "io.github.cavenightingale.essentials.mixin.plugin.PreviewMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "CommandNodeMixin",
     "CreeperEntityMixin",
     "EndermanEntityMixin",
-    "FabricRegistrySyncManagerMixin",
     "FireballMixin",
     "ServerCommandSourceMixin",
     "ServerPlayerEntityMixin",
     "ServerPlayerInteractionManagerMixin",
-    "ServerPlayerNetworkHandlerMixin",
-    "protect.AbstractBlockStateMixin",
-    "protect.BlockItemMixin",
-    "protect.BucketItemMixin",
-    "protect.PlayerManagerMixin",
-    "protect.ServerPlayerInteractionManagerMixin",
-    "protect.ServerPlayNetworkHandlerMixin",
-    "protect.ServerWorldMixin",
-    "protect.WorldMixin"
+    "ServerPlayerNetworkHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
   }
 }

@@ -3,65 +3,67 @@ package io.github.cavenightingale.essentials.commands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
 import io.github.cavenightingale.essentials.misc.SeatEntity;
+import static io.github.cavenightingale.essentials.utils.CommandPredicates.opLevel;
 import io.github.cavenightingale.essentials.utils.Config;
 import io.github.cavenightingale.essentials.utils.PlayerData;
-import net.minecraft.entity.player.PlayerAbilities;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.LiteralText;
-import net.minecraft.util.math.BlockPos;
-
-import static io.github.cavenightingale.essentials.utils.CommandPredicates.opLevel;
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.item.ItemStack;
 
 public class MiscCommand {
 
-	public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-		dispatcher.register(CommandManager.literal("afk").requires(opLevel(0)).executes(s -> execAfk(s.getSource().getPlayer())));
-		dispatcher.register(CommandManager.literal("hat").requires(opLevel(0)).executes(s -> execHat(s.getSource().getPlayer())));
-		dispatcher.register(CommandManager.literal("ping").requires(opLevel(0)).executes(s -> execPing(s.getSource())));
-		dispatcher.register(CommandManager.literal("fly").requires(opLevel(1)).executes(s -> execFly(s.getSource())));
-		dispatcher.register(CommandManager.literal("sit").requires(s -> Config.config.sitEnabled).executes(s -> execSit(s.getSource(), 0.0))
-				.then(CommandManager.argument("offset", DoubleArgumentType.doubleArg()).requires(opLevel(2)).executes(s -> execSit(s.getSource(), DoubleArgumentType.getDouble(s, "offset")))));
+	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(Commands.literal("afk").requires(opLevel(0)).executes(s -> execAfk(s.getSource().getPlayerOrException())));
+		dispatcher.register(Commands.literal("hat").requires(opLevel(0)).executes(s -> execHat(s.getSource().getPlayerOrException())));
+		dispatcher.register(Commands.literal("ping").requires(opLevel(0)).executes(s -> execPing(s.getSource())));
+		dispatcher.register(Commands.literal("fly").requires(opLevel(1)).executes(s -> execFly(s.getSource())));
+		dispatcher.register(Commands.literal("sit").requires(s -> Config.config.sitEnabled).executes(s -> execSit(s.getSource(), 0.0))
+				.then(Commands.argument("offset", DoubleArgumentType.doubleArg()).requires(opLevel(2)).executes(s -> execSit(s.getSource(), DoubleArgumentType.getDouble(s, "offset")))));
 	}
 
-	static int execAfk(ServerPlayerEntity src) {
+	static int execAfk(ServerPlayer src) {
 		PlayerData data = PlayerData.get(src);
 		data.setServerEssentials_afk(!data.isServerEssentials_afk());
 		return 0;
 	}
-	static int execHat(ServerPlayerEntity player) {
-		ItemStack hand = player.getMainHandStack(), head = player.getInventory().getArmorStack(3);
-		player.getInventory().setStack(player.getInventory().selectedSlot, head);
-		player.getInventory().armor.set(3, hand);
+	static int execHat(ServerPlayer player) {
+		ItemStack hand = player.getMainHandItem(), head = player.getItemBySlot(EquipmentSlot.HEAD);
+		player.getInventory().setItem(player.getInventory().getSelectedSlot(), head);
+		player.setItemSlot(EquipmentSlot.HEAD, hand);
 		return 1;
 	}
 
-	static int execPing(ServerCommandSource src) throws CommandSyntaxException {
-		src.sendFeedback(new LiteralText("Ping: " + src.getPlayer().pingMilliseconds + "ms"), false);
-		return src.getPlayer().pingMilliseconds;
+	static int execPing(CommandSourceStack src) throws CommandSyntaxException {
+		int ping = src.getPlayerOrException().connection.latency();
+		src.sendSuccess(() -> Component.literal("Ping: " + ping + "ms"), false);
+		return ping;
 	}
 
-	static int execFly(ServerCommandSource src) throws CommandSyntaxException {
-		ServerPlayerEntity player = src.getPlayer();
-		if(player.interactionManager.getGameMode().isSurvivalLike()) {
-			PlayerAbilities abilities = player.getAbilities();
-			abilities.allowFlying = !abilities.allowFlying;
-			player.sendAbilitiesUpdate();
-			src.sendFeedback((abilities.allowFlying ? formats.miscFlyEnabled : formats.miscFlyDisabled).format(), true);
-			return abilities.allowFlying ? 1 : 2;
+	static int execFly(CommandSourceStack src) throws CommandSyntaxException {
+		ServerPlayer player = src.getPlayerOrException();
+		if(player.gameMode.getGameModeForPlayer().isSurvival()) {
+			Abilities abilities = player.getAbilities();
+			abilities.mayfly = !abilities.mayfly;
+			player.onUpdateAbilities();
+			src.sendSuccess(() -> (abilities.mayfly ? formats.miscFlyEnabled : formats.miscFlyDisabled).format(), true);
+			return abilities.mayfly ? 1 : 2;
 		} else {
-			src.sendError(formats.miscFlyUnsupported.format());
+			src.sendFailure(formats.miscFlyUnsupported.format());
 			return 0;
 		}
 	}
 
-	static int execSit(ServerCommandSource src, double offset) throws CommandSyntaxException {
-		if(!SeatEntity.sit(src.getPlayer(), new BlockPos(src.getPosition()), offset)) {
-			src.sendError(formats.miscSitFailed.format());
+	static int execSit(CommandSourceStack src, double offset) throws CommandSyntaxException {
+		if(!SeatEntity.sit(src.getPlayerOrException(), BlockPos.containing(src.getPosition()), offset)) {
+			src.sendFailure(formats.miscSitFailed.format());
 			return 0;
 		}
 		return 1;

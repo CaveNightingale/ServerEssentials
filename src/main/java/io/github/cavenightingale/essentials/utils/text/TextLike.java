@@ -4,23 +4,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.visitor.NbtTextFormatter;
-import net.minecraft.nbt.visitor.StringNbtWriter;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.*;
-import net.minecraft.text.HoverEvent.EntityContent;
-import net.minecraft.text.HoverEvent.ItemStackContent;
+import org.jetbrains.annotations.Nullable;
 
-import com.mongodb.lang.Nullable;
+import net.minecraft.nbt.StringTagVisitor;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TextComponentTagVisitor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.HoverEvent.EntityTooltipInfo;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.contents.PlainTextContents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 
 public interface TextLike {
-	MutableText toText();
+	MutableComponent toText();
 
-	default TextLike apply(Function<MutableText, MutableText> func) {
+	default TextLike apply(Function<MutableComponent, MutableComponent> func) {
 		return text(func.apply(toText()));
 	}
 
@@ -28,14 +32,14 @@ public interface TextLike {
 	 * This method returns a list of lines, each line is a Text
 	 * TODO: testing required
 	 */
-	default List<Text> toLines() {
-		List<Text> flatten = new ArrayList<>();
+	default List<Component> toLines() {
+		List<Component> flatten = new ArrayList<>();
 		flat(flatten, toText(), Style.EMPTY);
-		List<List<Text>> lines = split(flatten, "[\n|\f]");
-		List<Text> result = new ArrayList<>();
-		for (List<Text> line : lines) {
-			LiteralText root = new LiteralText("");
-			for (Text t : line) {
+		List<List<Component>> lines = split(flatten, "[\n|\f]");
+		List<Component> result = new ArrayList<>();
+		for (List<Component> line : lines) {
+			MutableComponent root = Component.literal("");
+			for (Component t : line) {
 				root.append(t);
 			}
 			result.add(root);
@@ -47,15 +51,15 @@ public interface TextLike {
 	 * This method returns a list of pages
 	 * TODO: testing required
 	 */
-	default List<List<Text>> toPages() {
-		List<Text> flatten = new ArrayList<>();
+	default List<List<Component>> toPages() {
+		List<Component> flatten = new ArrayList<>();
 		flat(flatten, toText(), Style.EMPTY);
-		List<List<Text>> result = new ArrayList<>();
-		for (List<Text> page : split(flatten, "\f")) {
-			List<Text> roots = new ArrayList<>();
-			for (List<Text> line : split(page, "\f")) {
-				LiteralText root = new LiteralText("");
-				for (Text t : line) {
+		List<List<Component>> result = new ArrayList<>();
+		for (List<Component> page : split(flatten, "\f")) {
+			List<Component> roots = new ArrayList<>();
+			for (List<Component> line : split(page, "\f")) {
+				MutableComponent root = Component.literal("");
+				for (Component t : line) {
 					root.append(t);
 				}
 				roots.add(root);
@@ -70,8 +74,8 @@ public interface TextLike {
 	 */
 	record StringTextLike(String string) implements TextLike {
 		@Override
-		public MutableText toText() {
-			return new LiteralText(string);
+		public MutableComponent toText() {
+			return Component.literal(string);
 		}
 
 		@Override
@@ -83,20 +87,20 @@ public interface TextLike {
 	/**
 	 * This class represent entity information that can be used in hover event
 	 */
-	record EntityTextLike(EntityContent content) implements TextLike {
+	record EntityTextLike(EntityTooltipInfo content) implements TextLike {
 		@Override
-		public MutableText toText() {
-			return content.name != null ? content.name.shallowCopy() : content.entityType.getName().shallowCopy();
+		public MutableComponent toText() {
+			return content.name.map(Component::copy).orElseGet(() -> content.type.getDescription().copy());
 		}
 
 		@Override
 		public String toString() {
-			return content.name != null ? content.name.getString() : content.entityType.getName().getString();
+			return content.name.map(Component::getString).orElseGet(() -> content.type.getDescription().getString());
 		}
 
 		@Nullable
 		public Entity getEntity(MinecraftServer server) {
-			for (ServerWorld world : server.getWorlds()) {
+			for (ServerLevel world : server.getAllLevels()) {
 				Entity entity = world.getEntity(content.uuid);
 				if (entity != null) {
 					return entity;
@@ -112,21 +116,13 @@ public interface TextLike {
 	/**
 	 * This class represent itemstack information that can be used in hover event
 	 */
-	record ItemStackTextLike(ItemStackContent content) implements TextLike {
-		public ItemStackTextLike(ItemStack stack) {
-			this(new ItemStackContent(stack));
-		}
-
-		public ItemStack stack() {
-			return content.asStack();
-		}
-
+	record ItemStackTextLike(ItemStack stack) implements TextLike {
 		@Override
-		public MutableText toText() {
-			MutableText text = new TranslatableText(stack().getTranslationKey());
-			return stack().getCount() == 1 ? text
-					: text.append("*" + stack().getCount())
-							.styled(s -> s.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ITEM, content)));
+		public MutableComponent toText() {
+			MutableComponent text = stack.getHoverName().copy();
+			return stack.getCount() == 1 ? text
+					: text.append("*" + stack.getCount())
+							.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(ItemStackTemplate.fromNonEmptyStack(stack))));
 		}
 
 		@Override
@@ -138,10 +134,10 @@ public interface TextLike {
 	/**
 	 * This class represent an already-generated Text
 	 */
-	record TextTextLike(Text text) implements TextLike {
+	record TextTextLike(Component text) implements TextLike {
 		@Override
-		public MutableText toText() {
-			return text.shallowCopy();
+		public MutableComponent toText() {
+			return text.copy();
 		}
 
 		@Override
@@ -153,15 +149,17 @@ public interface TextLike {
 	/**
 	 * Used to hold nbt
 	 */
-	record NbtTextLike(NbtElement nbt) implements TextLike {
+	record NbtTextLike(Tag nbt) implements TextLike {
 		@Override
-		public MutableText toText() {
-			return new NbtTextFormatter("", 0).apply(nbt).shallowCopy();
+		public MutableComponent toText() {
+			return new TextComponentTagVisitor("").visit(nbt).copy();
 		}
 
 		@Override
 		public String toString() {
-			return new StringNbtWriter().apply(nbt);
+			StringTagVisitor visitor = new StringTagVisitor();
+			nbt.accept(visitor);
+			return visitor.build();
 		}
 	}
 
@@ -175,45 +173,45 @@ public interface TextLike {
 		return new StringTextLike(text);
 	}
 
-	static EntityTextLike entity(EntityContent content) {
+	static EntityTextLike entity(EntityTooltipInfo content) {
 		return new EntityTextLike(content);
 	}
 
 	static EntityTextLike entity(Entity entity) {
-		return entity(new EntityContent(entity.getType(), entity.getUuid(), entity.getDisplayName()));
+		return entity(new EntityTooltipInfo(entity.getType(), entity.getUUID(), entity.getDisplayName()));
 	}
 
-	static TextTextLike text(Text text) {
+	static TextTextLike text(Component text) {
 		return new TextTextLike(text);
 	}
 
-	static NbtTextLike nbt(NbtElement element) {
+	static NbtTextLike nbt(Tag element) {
 		return new NbtTextLike(element);
 	}
 
-	private static void flat(List<Text> list, Text text, Style parent) {
-		MutableText self = text.copy();
-		Style thisStyle = text.getStyle().withParent(parent);
-		if (!(self instanceof LiteralText literal && literal.getRawString().isEmpty())) {
+	private static void flat(List<Component> list, Component text, Style parent) {
+		MutableComponent self = text.plainCopy();
+		Style thisStyle = text.getStyle().applyTo(parent);
+		if (!(self.getContents() instanceof PlainTextContents literal && literal.text().isEmpty())) {
 			self.setStyle(thisStyle);
 			list.add(self);
 		}
-		for (Text sibling : text.getSiblings()) {
+		for (Component sibling : text.getSiblings()) {
 			flat(list, sibling, thisStyle);
 		}
 	}
 
-	private static List<List<Text>> split(List<Text> texts, String seq) {
-		ArrayList<List<Text>> result = new ArrayList<>();
-		ArrayList<Text> buffer = new ArrayList<>();
-		for (Text text : texts) {
-			if (text instanceof LiteralText literal && literal.getRawString().matches(seq)) {
-				String[] lines = literal.getRawString().split(seq, Integer.MAX_VALUE);
-				buffer.add(new LiteralText(lines[0]).setStyle(literal.getStyle()));
+	private static List<List<Component>> split(List<Component> texts, String seq) {
+		ArrayList<List<Component>> result = new ArrayList<>();
+		ArrayList<Component> buffer = new ArrayList<>();
+		for (Component text : texts) {
+			if (text.getContents() instanceof PlainTextContents literal && literal.text().matches(seq)) {
+				String[] lines = literal.text().split(seq, Integer.MAX_VALUE);
+				buffer.add(Component.literal(lines[0]).setStyle(text.getStyle()));
 				for (int i = 1; i < lines.length; i++) {
 					result.add(buffer);
 					buffer = new ArrayList<>();
-					buffer.add(new LiteralText(lines[i]).setStyle(literal.getStyle()));
+					buffer.add(Component.literal(lines[i]).setStyle(text.getStyle()));
 				}
 			} else {
 				buffer.add(text);

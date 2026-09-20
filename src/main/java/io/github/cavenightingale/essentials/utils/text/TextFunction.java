@@ -1,7 +1,7 @@
 package io.github.cavenightingale.essentials.utils.text;
 
-import net.minecraft.text.LiteralText;
-import net.minecraft.text.MutableText;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -34,7 +34,7 @@ public interface TextFunction {
 		@Override
 		public TextLike execute(TextRuntime environment, @Nullable TextFunction callback, TextFunction... args)
 				throws TextRuntime.TextRuntimeException {
-			MutableText text = new LiteralText("");
+			MutableComponent text = Component.literal("");
 			for (TextCompiler.FunctionContext call : calls)
 				text.append(call.invoke(environment).toText());
 			return TextLike.text(text);

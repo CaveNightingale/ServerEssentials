@@ -1,10 +1,8 @@
 package io.github.cavenightingale.essentials.utils;
 
 import java.lang.reflect.Type;
-
-import net.minecraft.text.LiteralText;
-import net.minecraft.text.MutableText;
-
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
@@ -22,8 +20,8 @@ public class ServerTranslation {
 			this(fmts.split("\\{}", Integer.MAX_VALUE));
 		}
 
-		public MutableText format(Object... args) {
-			return new LiteralText(formatAsString(args));
+		public MutableComponent format(Object... args) {
+			return Component.literal(formatAsString(args));
 		}
 
 		public String formatAsString(Object... args) {

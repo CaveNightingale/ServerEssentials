@@ -1,29 +1,30 @@
 package io.github.cavenightingale.essentials.mixin;
 
-import io.github.cavenightingale.essentials.misc.SeatEntity;
-import io.github.cavenightingale.essentials.utils.Config;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.network.ServerPlayerInteractionManager;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(ServerPlayerInteractionManager.class)
+import io.github.cavenightingale.essentials.misc.SeatEntity;
+import io.github.cavenightingale.essentials.utils.Config;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerPlayerGameMode;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+
+@Mixin(ServerPlayerGameMode.class)
 public class ServerPlayerInteractionManagerMixin {
-	@Inject(method = "interactBlock", at = @At("RETURN"), cancellable = true)
-	private void onOnUse(ServerPlayerEntity player, World world, ItemStack stack, Hand hand, BlockHitResult hitResult, CallbackInfoReturnable<ActionResult> cir) {
-		if(!Config.config.sitEnabled)
+	@Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
+	private void onOnUse(ServerPlayer player, Level world, ItemStack stack, InteractionHand hand, BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> cir) {
+		if(!Config.config.sitEnabled || player.isShiftKeyDown() || !stack.isEmpty())
 			return;
 		BlockPos pos = hitResult.getBlockPos();
-		if(cir.getReturnValue() == ActionResult.PASS && !player.isSneaking() && SeatEntity.isSeat(world.getBlockState(pos)) && SeatEntity.sit(player, pos, -0.5)) {
-			cir.setReturnValue(ActionResult.success(true));
+		if(SeatEntity.isSeat(world.getBlockState(pos)) && SeatEntity.sit(player, pos, -0.5)) {
+			cir.setReturnValue(InteractionResult.SUCCESS_SERVER);
 		}
 	}
 }

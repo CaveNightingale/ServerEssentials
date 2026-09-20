@@ -1,7 +1,7 @@
 package io.github.cavenightingale.essentials.misc;
 
-import net.minecraft.server.command.CommandOutput;
+import net.minecraft.commands.CommandSource;
 
 public interface CommandSourceWithOutput {
-    CommandOutput serveressentials_getOutput();
+    CommandSource serveressentials_getOutput();
 }

@@ -1,49 +1,50 @@
 package io.github.cavenightingale.essentials.commands;
 
+import java.util.concurrent.CompletableFuture;
+
+import org.jetbrains.annotations.Nullable;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import io.github.cavenightingale.essentials.utils.PlayerData;
-import io.github.cavenightingale.essentials.utils.Warps;
-import it.unimi.dsi.fastutil.floats.FloatFloatImmutablePair;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.LiteralText;
-import net.minecraft.text.MutableText;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.concurrent.CompletableFuture;
 
 import static io.github.cavenightingale.essentials.utils.CommandPredicates.opLevel;
+import io.github.cavenightingale.essentials.utils.PlayerData;
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
+import io.github.cavenightingale.essentials.utils.Warps;
+import it.unimi.dsi.fastutil.floats.FloatFloatImmutablePair;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerPlayer;
 
 public class HomeCommand {
 
-	public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
+	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 
-		dispatcher.register(CommandManager.literal("home").requires(opLevel(1)).executes(ctx -> home(ctx.getSource(), "spawn"))
-				.then(CommandManager.argument("name", StringArgumentType.string()).suggests(HomeCommand::suggestWarps).executes(ctx -> home(ctx.getSource(), StringArgumentType.getString(ctx, "name")))));
+		dispatcher.register(Commands.literal("home").requires(opLevel(1)).executes(ctx -> home(ctx.getSource(), "spawn"))
+				.then(Commands.argument("name", StringArgumentType.string()).suggests(HomeCommand::suggestWarps).executes(ctx -> home(ctx.getSource(), StringArgumentType.getString(ctx, "name")))));
 
-		dispatcher.register(CommandManager.literal("back").requires(opLevel(0)).executes(ctx -> home(ctx.getSource(), "back")));
+		dispatcher.register(Commands.literal("back").requires(opLevel(0)).executes(ctx -> home(ctx.getSource(), "back")));
 
-		dispatcher.register(CommandManager.literal("sethome").requires(opLevel(1))
-				.then(CommandManager.argument("name", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayer(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), null))
-						.then(CommandManager.argument("description", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayer(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), StringArgumentType.getString(ctx, "desc"))))));
+		dispatcher.register(Commands.literal("sethome").requires(opLevel(1))
+				.then(Commands.argument("name", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), null))
+						.then(Commands.argument("description", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), StringArgumentType.getString(ctx, "desc"))))));
 
-		dispatcher.register(CommandManager.literal("delhome").requires(opLevel(1)).then(CommandManager.argument("name", StringArgumentType.string()).executes(ctx -> delHome(ctx.getSource().getPlayer(), StringArgumentType.getString(ctx, "name"), ctx.getSource()))));
+		dispatcher.register(Commands.literal("delhome").requires(opLevel(1)).then(Commands.argument("name", StringArgumentType.string()).executes(ctx -> delHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource()))));
 	}
 
-	public static int home(ServerCommandSource src, String name) throws CommandSyntaxException {
-		ServerPlayerEntity entity = src.getPlayer();
+	public static int home(CommandSourceStack src, String name) throws CommandSyntaxException {
+		ServerPlayer entity = src.getPlayerOrException();
 		Warps.Warp warp = PlayerData.get(entity).getSavable().homes.get(name);
 		if(warp == null) {
-			src.sendError(formats.warpNotFound.format());
+			src.sendFailure(formats.warpNotFound.format());
 			return 0;
 		} else {
 			warp.teleport(entity);
@@ -52,33 +53,33 @@ public class HomeCommand {
 	}
 
 	// if source == null, no feedback is sent, used else where
-	public static int setHome(ServerPlayerEntity entity, String name, @Nullable ServerCommandSource source, @Nullable String desc) {
-		Warps.Warp warp = new Warps.Warp(name, entity.getWorld().getRegistryKey().getValue(), entity.getPos(), new FloatFloatImmutablePair(entity.getYaw(), entity.getPitch()), desc);
+	public static int setHome(ServerPlayer entity, String name, @Nullable CommandSourceStack source, @Nullable String desc) {
+		Warps.Warp warp = new Warps.Warp(name, entity.level().dimension().identifier(), entity.position(), new FloatFloatImmutablePair(entity.getYRot(), entity.getXRot()), desc);
 		PlayerData.get(entity).getSavable().homes.put(warp.name(), warp);
 		if(source != null)
-			source.sendFeedback(formats.warpSetted.format(warp.name()), false);
+			source.sendSuccess(() -> formats.warpSetted.format(warp.name()), false);
 		return 1;
 	}
 
-	public static int delHome(ServerPlayerEntity entity, String name, @Nullable ServerCommandSource source) {
+	public static int delHome(ServerPlayer entity, String name, @Nullable CommandSourceStack source) {
 		Warps.Warp warp = PlayerData.get(entity).getSavable().homes.get(name);
 		if(warp == null) {
 			if(source != null)
-				source.sendError(formats.warpNotFound.format());
+				source.sendFailure(formats.warpNotFound.format());
 			return 0;
 		} else {
 			PlayerData.get(entity).getSavable().homes.remove(warp.name());
 			if(source != null)
-				source.sendFeedback(formats.warpDeleted.format(warp.name()), false);
+				source.sendSuccess(() -> formats.warpDeleted.format(warp.name()), false);
 			return 1;
 		}
 	}
 
-	public static CompletableFuture<Suggestions> suggestWarps(final CommandContext<ServerCommandSource> context, final SuggestionsBuilder builder) throws CommandSyntaxException {
-		for(Warps.Warp warp : PlayerData.get(context.getSource().getPlayer()).getSavable().homes.values()) {
-			MutableText text = formats.warpLocation.format(warp.world().toString(), new BlockPos(warp.loc()).toShortString()).formatted(Formatting.GRAY);
+	public static CompletableFuture<Suggestions> suggestWarps(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) throws CommandSyntaxException {
+		for(Warps.Warp warp : PlayerData.get(context.getSource().getPlayerOrException()).getSavable().homes.values()) {
+			MutableComponent text = formats.warpLocation.format(warp.world().toString(), BlockPos.containing(warp.loc()).toShortString()).withStyle(ChatFormatting.GRAY);
 			if(warp.description() != null)
-				text.append(new LiteralText("  " + warp.description()).formatted(Formatting.AQUA));
+				text.append(Component.literal("  " + warp.description()).withStyle(ChatFormatting.AQUA));
 			builder.suggest("'" + warp.name() + "'", text);
 		}
 		return builder.buildFuture();

@@ -3,14 +3,7 @@ package io.github.cavenightingale.essentials.utils;
 import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.Objects;
-
-import net.minecraft.network.packet.s2c.play.ExperienceBarUpdateS2CPacket;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.registry.Registry;
-import net.minecraft.util.registry.RegistryKey;
+import java.util.Set;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonDeserializationContext;
@@ -23,15 +16,24 @@ import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
 
 import it.unimi.dsi.fastutil.floats.FloatFloatImmutablePair;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 public class Warps extends HashMap<String, Warps.Warp> {
-	public record Warp(String name, Identifier world, Vec3d loc, FloatFloatImmutablePair angle, String description) {
-		public void teleport(ServerPlayerEntity player) {
-			assert player.getServer() != null;
-			ServerWorld world1 = player.getServer().getWorld(RegistryKey.of(Registry.WORLD_KEY, world));
+	public record Warp(String name, Identifier world, Vec3 loc, FloatFloatImmutablePair angle, String description) {
+		public void teleport(ServerPlayer player) {
+			MinecraftServer server = player.level().getServer();
+			assert server != null;
+			ServerLevel world1 = server.getLevel(ResourceKey.create(Registries.DIMENSION, world));
 			if(world1 != null) {
-				player.teleport(world1, loc.x, loc.y, loc.z, angle.firstFloat(), angle.secondFloat());
-				player.networkHandler.connection.send(new ExperienceBarUpdateS2CPacket(player.experienceProgress, player.totalExperience, player.experienceLevel));
+				player.teleportTo(world1, loc.x, loc.y, loc.z, Set.of(), angle.firstFloat(), angle.secondFloat(), true);
+				player.connection.send(new ClientboundSetExperiencePacket(player.experienceProgress, player.totalExperience, player.experienceLevel));
 			}
 		}
 	}
@@ -43,11 +45,11 @@ public class Warps extends HashMap<String, Warps.Warp> {
 			try {
 				JsonObject self = json.getAsJsonObject();
 				String name = Objects.requireNonNull(self.get("name")).getAsString();
-				Identifier id = new Identifier(Objects.requireNonNull(self.get("world")).getAsString());
+				Identifier id = Identifier.parse(Objects.requireNonNull(self.get("world")).getAsString());
 				JsonArray loc = Objects.requireNonNull(self.get("loc")).getAsJsonArray();
 				JsonArray angle = Objects.requireNonNull(self.get("angle")).getAsJsonArray();
 				String desc = self.get("description") instanceof JsonPrimitive primitive && primitive.isString() ? primitive.getAsString() : null;
-				return new Warp(name, id, new Vec3d(loc.get(0).getAsDouble(), loc.get(1).getAsDouble(), loc.get(2).getAsDouble()), new FloatFloatImmutablePair(angle.get(0).getAsFloat(), angle.get(1).getAsFloat()), desc);
+				return new Warp(name, id, new Vec3(loc.get(0).getAsDouble(), loc.get(1).getAsDouble(), loc.get(2).getAsDouble()), new FloatFloatImmutablePair(angle.get(0).getAsFloat(), angle.get(1).getAsFloat()), desc);
 			} catch (NullPointerException npe) {
 				throw new JsonParseException(npe);
 			}

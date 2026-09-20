@@ -1,15 +1,23 @@
 package io.github.cavenightingale.essentials.mixin;
 
-import io.github.cavenightingale.essentials.Essentials;
-import net.minecraft.world.GameRules;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-@Mixin(targets = {"net/minecraft/entity/mob/EndermanEntity$PlaceBlockGoal", "net/minecraft/entity/mob/EndermanEntity$PickUpBlockGoal"})
+import io.github.cavenightingale.essentials.Essentials;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRules;
+
+@Mixin(targets = {
+		"net.minecraft.world.entity.monster.EnderMan$EndermanTakeBlockGoal",
+		"net.minecraft.world.entity.monster.EnderMan$EndermanLeaveBlockGoal"
+})
 public class EndermanEntityMixin {
-	@Redirect(method = "canStart", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/GameRules;getBoolean(Lnet/minecraft/world/GameRules$Key;)Z"))
-	public boolean getBoolean(GameRules instance, GameRules.Key<GameRules.BooleanRule> rule) {
-		return instance.getBoolean(Essentials.gameruleEndermanGriefing);
+	@Redirect(method = "canUse", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/gamerules/GameRules;get(Lnet/minecraft/world/level/gamerules/GameRule;)Ljava/lang/Object;"))
+	private Object serveressentials$endermanGriefing(GameRules instance, GameRule<?> rule) {
+		if (rule == GameRules.MOB_GRIEFING) {
+			return instance.get(Essentials.gameruleEndermanGriefing);
+		}
+		return instance.get(rule);
 	}
 }

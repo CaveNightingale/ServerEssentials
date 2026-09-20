@@ -1,19 +1,20 @@
 package io.github.cavenightingale.essentials.mixin;
 
-import io.github.cavenightingale.essentials.misc.CommandSourceWithOutput;
-import net.minecraft.command.CommandSource;
-import net.minecraft.server.command.CommandOutput;
-import net.minecraft.server.command.ServerCommandSource;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(ServerCommandSource.class)
-public abstract class ServerCommandSourceMixin implements CommandSource, CommandSourceWithOutput {
-    @Shadow @Final private CommandOutput output;
+import io.github.cavenightingale.essentials.misc.CommandSourceWithOutput;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
+
+@Mixin(CommandSourceStack.class)
+public abstract class ServerCommandSourceMixin implements SharedSuggestionProvider, CommandSourceWithOutput {
+    @Shadow @Final private CommandSource source;
 
     @Override
-    public CommandOutput serveressentials_getOutput() {
-        return output;
+    public CommandSource serveressentials_getOutput() {
+        return source;
     }
 }

@@ -23,7 +23,6 @@ import io.github.cavenightingale.essentials.Essentials;
 public class Config {
 	public static Config config = load(Config.class, "config");
 
-
 	public static <T> T load(Class<T> type, String jsonName, String prefix) {
 		File parent = new File("config/Essentials" + prefix);
 		parent.mkdirs();
@@ -72,8 +71,6 @@ public class Config {
 	}
 
 	public boolean sitEnabled = true;
-
-	public boolean gameLogEnabled = false;
 
 	public boolean dropSkullOnDeath = true;
 }

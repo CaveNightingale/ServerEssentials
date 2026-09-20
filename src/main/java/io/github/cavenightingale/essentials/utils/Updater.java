@@ -16,8 +16,7 @@ import java.util.HashMap;
 import java.util.UUID;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-
+import net.minecraft.server.level.ServerPlayer;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 
@@ -61,7 +60,7 @@ public class Updater {
 				LOGGER.debug("Can't update " + f.getName() + " for invalid uuid");
 				continue;
 			}
-			ServerPlayerEntity player = server.getPlayerManager().getPlayer(uuid);
+			ServerPlayer player = server.getPlayerList().getPlayer(uuid);
 			SavablePlayerData data = player == null ? SavablePlayerData.load(uuid) : PlayerData.get(player).getSavable();
 			try(Reader reader = new BufferedReader(new FileReader(new File(parent, uuid.toString() + ".json")))) {
 				data.homes = GSON.fromJson(reader, new TypeToken<HashMap<String, Warps.Warp>>(){}.getType());
