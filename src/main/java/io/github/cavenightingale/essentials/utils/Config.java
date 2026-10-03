@@ -73,4 +73,19 @@ public class Config {
 	public boolean sitEnabled = true;
 
 	public boolean dropSkullOnDeath = true;
+
+	/** Whether the better RCON server should be started together with the server. */
+	public boolean rconEnabled = false;
+
+	/** The address the better RCON server binds to. Use 0.0.0.0 to listen on every interface. */
+	public String rconIp = "0.0.0.0";
+
+	/** The TCP port the better RCON server listens on. */
+	public int rconPort = 25575;
+
+	/** The password required by the better RCON server. An empty password disables it. */
+	public String rconPassword = "";
+
+	/** Whether better RCON command output should also be broadcast to in-game admins. */
+	public boolean rconBroadcastToAdmins = false;
 }

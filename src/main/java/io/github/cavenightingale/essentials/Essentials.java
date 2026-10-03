@@ -7,6 +7,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import io.github.cavenightingale.essentials.commands.TpaCommand;
+import io.github.cavenightingale.essentials.rcon.BetterRcon;
 import io.github.cavenightingale.essentials.utils.ServerTranslation;
 import io.github.cavenightingale.essentials.utils.Warps;
 import net.fabricmc.api.ModInitializer;
@@ -33,6 +34,7 @@ public class Essentials implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STARTED.register(EssentialsCommands::loadPermission);
 		ServerTickEvents.END_SERVER_TICK.register(TpaCommand::tick);
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, _ignored0, _ignored1) -> EssentialsCommands.loadPermission(server));
+		BetterRcon.register();
 
 		gameruleCreeperGriefing = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MOBS)
 				.buildAndRegister(Identifier.withDefaultNamespace("creeper_griefing"));
