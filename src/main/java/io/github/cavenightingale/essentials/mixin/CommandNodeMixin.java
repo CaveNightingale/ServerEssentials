@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.mojang.brigadier.tree.CommandNode;
 
+import io.github.cavenightingale.essentials.misc.CommandSourceWithOutput;
 import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
 import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.minecraft.commands.CommandSourceStack;
@@ -33,7 +34,7 @@ public class CommandNodeMixin implements CommandNodeWithPermission {
 
 	@Inject(method = "canUse", at = @At("HEAD"), cancellable = true)
 	public void canUse(Object source, CallbackInfoReturnable<Boolean> cir) {
-		if(source instanceof CommandSourceStack src && permissionNode != null && src.isPlayer()) {
+		if(source instanceof CommandSourceStack src && permissionNode != null && ((CommandSourceWithOutput) src).serveressentials_isPlayerOutput()) {
 			cir.setReturnValue(Permissions.check(src, permissionNode) && requirement.test(src.withPermission(LevelBasedPermissionSet.OWNER)));
 		}
 	}
