@@ -1,7 +1,5 @@
 package io.github.cavenightingale.essentials.utils;
 
-import static io.github.cavenightingale.essentials.Essentials.LOGGER;
-
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -19,6 +17,7 @@ import java.util.Objects;
 import com.google.gson.JsonParseException;
 
 import io.github.cavenightingale.essentials.Essentials;
+import static io.github.cavenightingale.essentials.Essentials.LOGGER;
 
 public class Config {
 	public static Config config = load(Config.class, "config");
@@ -73,6 +72,11 @@ public class Config {
 	public boolean sitEnabled = true;
 
 	public boolean dropSkullOnDeath = true;
+
+	/** Enables the Geyser Global API based whitelist command polyfill. Requires a server restart. */
+	public boolean fwhitelistEnabled = false;
+
+	public String fwhitelistUsernamePrefix = ".";
 
 	/** Whether the better RCON server should be started together with the server. */
 	public boolean rconEnabled = false;

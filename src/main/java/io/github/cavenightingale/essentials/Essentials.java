@@ -8,6 +8,7 @@ import com.google.gson.GsonBuilder;
 
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.rcon.BetterRcon;
+import io.github.cavenightingale.essentials.utils.Config;
 import io.github.cavenightingale.essentials.utils.ServerTranslation;
 import io.github.cavenightingale.essentials.utils.Warps;
 import net.fabricmc.api.ModInitializer;
@@ -30,7 +31,9 @@ public class Essentials implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		CommandRegistrationCallback.EVENT.register(EssentialsCommands::onCommandRegister);
+		boolean fwhitelistEnabled = Config.config.fwhitelistEnabled;
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) ->
+				EssentialsCommands.onCommandRegister(dispatcher, context, selection, fwhitelistEnabled));
 		ServerLifecycleEvents.SERVER_STARTED.register(EssentialsCommands::loadPermission);
 		ServerTickEvents.END_SERVER_TICK.register(TpaCommand::tick);
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, _ignored0, _ignored1) -> EssentialsCommands.loadPermission(server));

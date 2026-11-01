@@ -17,6 +17,7 @@ import com.mojang.brigadier.tree.CommandNode;
 
 import static io.github.cavenightingale.essentials.Essentials.LOGGER;
 import io.github.cavenightingale.essentials.commands.EssPermCommand;
+import io.github.cavenightingale.essentials.commands.FWhitelistCommand;
 import io.github.cavenightingale.essentials.commands.HomeCommand;
 import io.github.cavenightingale.essentials.commands.ManCommand;
 import io.github.cavenightingale.essentials.commands.MiscCommand;
@@ -31,12 +32,15 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 public class EssentialsCommands {
-	public static void onCommandRegister(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {
+	public static void onCommandRegister(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection, boolean fwhitelistEnabled) {
 		WarpCommand.register(dispatcher);
 		HomeCommand.register(dispatcher);
 		TpaCommand.register(dispatcher);
 		MiscCommand.register(dispatcher);
 		EssPermCommand.register(dispatcher);
+		if (fwhitelistEnabled) {
+			FWhitelistCommand.register(dispatcher);
+		}
 		ServerEssentialsCommand.register(dispatcher);
 		ManCommand.register(dispatcher);
 		registerAliases(dispatcher,new String[][]{

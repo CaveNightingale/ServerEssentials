@@ -24,6 +24,7 @@
 * /afk 告诉他人你正在挂机
 * /ping 显示延迟
 * /sit 坐地上
+* /fwhitelist 管理基岩版玩家的原版白名单（需配置并启用）（Floodgate 与 LuckPerms 冲突，因此需要这个命令来 polyfill Floodgate 的白名单功能）
 ### serveressentials系列命令
 * /serveressentials reload 重新加载配置文件（命令权限除外）
 * /serveressentials update 将配置文件更新到最新版本的格式
