@@ -28,6 +28,33 @@
 ### serveressentials系列命令
 * /serveressentials reload 重新加载配置文件（命令权限除外）
 * /serveressentials update 将配置文件更新到最新版本的格式
+* `/serveressentials run-on <server_name> "command" [store result|success ...] [then <command>]` 异步执行邻接服务器上的命令。受理时立即返回 1，服务器未配置或命令未获允许时返回 0。对端返回后在本服写入可选的存储目标，再以原命令来源执行可选的 `then` 命令。
+
+邻接服务器在 `config/Essentials/config.json` 中配置。
+
+```json
+{
+  "runOnPermissionLevel": 2,
+  "adjacentServers": {
+    "survival": {
+      "host": "127.0.0.1",
+      "port": 25575,
+      "password": "example",
+      "allow": ["list", "time query (day|daytime|gametime)"]
+    }
+  }
+}
+```
+
+对端需启用 BetterRcon。`allow` 的正则表达式匹配整条命令，比较时去除可选的开头斜杠。存储目标使用原版 `execute store` 语法，支持 `score`、`bossbar`、`entity`、`block` 和 `storage`。下面的命令把对端天数写入本服计分板，再读取该分数。
+
+```mcfunction
+serveressentials run-on survival "time query day" store result score #remote days then scoreboard players get #remote days
+```
+
+连接会复用到关服或对端断开。连接失败会写入日志，本次请求到此结束，无存储或 `then` 操作。每条连接保留最近 256 个已完成请求的输出路由，用于转发迟到的输出。
+
+BetterRcon 客户端可用 `/serveressentials better-rcon-with-return-and-json "command"` 获取原始聊天组件。类型 5 的包体为 UTF-8 JSON。两个返回命令都使用同一种类型 3 包体，先发送 4 字节小端有符号整数，再发送 1 字节成功标志（0 或 1）。
 ## 其他
 ### mobGriefing拆分
 * 恶魂、苦力怕和末影人的方块破坏被拆分成单独的游戏规则（ghastGriefing、creeperGriefing和endermanGriefing）

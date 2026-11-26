@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 import com.google.gson.JsonParseException;
+import net.minecraft.server.players.NameAndId;
 
 import static io.github.cavenightingale.essentials.Essentials.GSON;
 
@@ -30,11 +31,9 @@ public class BedrockProfileResolver {
 		this.endpoint = endpoint;
 	}
 
-	public record Profile(UUID uuid, String name) {}
-
 	private record XuidResponse(String xuid) {}
 
-	public CompletableFuture<Profile> resolve(String identifier, String prefix) {
+	public CompletableFuture<NameAndId> resolve(String identifier, String prefix) {
 		if (prefix == null) {
 			throw new IllegalArgumentException("fwhitelistUsernamePrefix must not be null");
 		}
@@ -44,11 +43,18 @@ public class BedrockProfileResolver {
 		} catch (IllegalArgumentException ex) {
 			return resolveGamertag(identifier, prefix);
 		}
-		return CompletableFuture.completedFuture(new Profile(uuid, "unknown"));
+		NameAndId cached = BedrockProfileCache.cache.get(uuid);
+		return CompletableFuture.completedFuture(cached != null ? cached : new NameAndId(uuid, "unknown"));
 	}
 
-	private CompletableFuture<Profile> resolveGamertag(String identifier, String prefix) {
-		String gamertag = identifier.startsWith(prefix) ? identifier.substring(prefix.length()) : identifier;
+	private CompletableFuture<NameAndId> resolveGamertag(String identifier, String prefix) {
+		NameAndId cached = BedrockProfileCache.cache.get(identifier, prefix);
+		if (cached != null) {
+			return CompletableFuture.completedFuture(cached);
+		} else if (!identifier.startsWith(prefix)) {
+			return CompletableFuture.failedFuture(new PlayerNotFoundException("Identifier does not start with the required prefix"));
+		}
+		String gamertag = identifier.substring(prefix.length());
 		String name = prefix + gamertag;
 		String encoded = URLEncoder.encode(gamertag, StandardCharsets.UTF_8).replace("+", "%20");
 		HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint + encoded))
@@ -56,7 +62,7 @@ public class BedrockProfileResolver {
 		return client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
 				.thenApply(response -> {
 					try {
-						return new Profile(new UUID(0, parseXuid(response.statusCode(), response.body())), name);
+						return new NameAndId(new UUID(0, parseXuid(response.statusCode(), response.body())), name);
 					} catch (IOException ex) {
 						throw new CompletionException(ex);
 					}
@@ -64,29 +70,27 @@ public class BedrockProfileResolver {
 	}
 
 	static long parseXuid(int status, String body) throws IOException {
-		if (status == 404) {
-			throw new PlayerNotFoundException();
-		} else if (status != 200) {
-			throw new IOException("Geyser Global API returned HTTP " + status);
+		if (status != 200) {
+			throw new PlayerNotFoundException("Geyser Global API returned status: " + status + ", body: " + body);
 		}
 		try {
 			XuidResponse response = GSON.fromJson(body, XuidResponse.class);
 			if (response == null || response.xuid() == null) {
-				throw new IOException("Geyser Global API response has no valid xuid");
+				throw new IOException("Geyser Global API response has no valid xuid, raw body: " + body);
 			}
 			long value = Long.parseLong(response.xuid());
 			if (value <= 0) {
-				throw new IOException("Geyser Global API returned a non-positive xuid");
+				throw new IOException("Geyser Global API returned a non-positive xuid, raw body: " + body);
 			}
 			return value;
 		} catch (JsonParseException | NumberFormatException ex) {
-			throw new IOException("Geyser Global API returned an invalid xuid response", ex);
+			throw new IOException("Geyser Global API returned an invalid xuid response, raw body: " + body, ex);
 		}
 	}
 
 	public static class PlayerNotFoundException extends IOException {
-		public PlayerNotFoundException() {
-			super("Xbox player not found");
+		public PlayerNotFoundException(String message) {
+			super(message);
 		}
 	}
 }

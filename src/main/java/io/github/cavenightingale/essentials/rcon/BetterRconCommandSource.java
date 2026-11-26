@@ -22,6 +22,9 @@ import net.minecraft.server.rcon.RconConsoleSource;
 public class BetterRconCommandSource extends RconConsoleSource {
 	private final BetterRconClient client;
 	private final int requestId;
+	private volatile boolean jsonResponse;
+	private boolean returnResponse;
+	private boolean resultSent;
 
 	public BetterRconCommandSource(MinecraftServer server, BetterRconClient client, int requestId) {
 		super(server);
@@ -31,8 +34,27 @@ public class BetterRconCommandSource extends RconConsoleSource {
 
 	@Override
 	public void sendSystemMessage(Component message) {
-		// sendResponse merely enqueues into a thread-safe BlockingQueue, no locking needed here.
-		this.client.sendResponse(this.requestId, message.getString());
+		if (this.jsonResponse) {
+			this.client.sendJsonComponent(this.requestId, message);
+		} else {
+			this.client.sendResponse(this.requestId, message.getString());
+		}
+	}
+
+	public boolean startReturnResponse(boolean json) {
+		if (this.returnResponse) {
+			return false;
+		}
+		this.returnResponse = true;
+		this.jsonResponse = json;
+		return true;
+	}
+
+	public void sendReturnValue(boolean success, int value) {
+		if (this.returnResponse && !this.resultSent) {
+			this.resultSent = true;
+			this.client.sendReturnValue(this.requestId, success, value);
+		}
 	}
 
 	@Override

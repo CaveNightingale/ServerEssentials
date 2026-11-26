@@ -32,7 +32,7 @@ public class FWhitelistCommand {
 	}
 
 	private static int execute(CommandContext<CommandSourceStack> ctx,
-			BiConsumer<CommandSourceStack, BedrockProfileResolver.Profile> action) {
+			BiConsumer<CommandSourceStack, NameAndId> action) {
 		CommandSourceStack source = ctx.getSource();
 		Config config = Config.config;
 		String identifier = StringArgumentType.getString(ctx, "player");
@@ -60,25 +60,23 @@ public class FWhitelistCommand {
 		return 1;
 	}
 
-	private static void add(CommandSourceStack source, BedrockProfileResolver.Profile profile) {
+	private static void add(CommandSourceStack source, NameAndId profile) {
 		UserWhiteList whitelist = source.getServer().getPlayerList().getWhiteList();
-		NameAndId user = new NameAndId(profile.uuid(), profile.name());
-		if (whitelist.isWhiteListed(user)) {
+		if (whitelist.isWhiteListed(profile)) {
 			source.sendFailure(formats.fwhitelistAlreadyAdded.format(profile.name()));
 			return;
 		}
-		whitelist.add(new UserWhiteListEntry(user));
-		source.sendSuccess(() -> formats.fwhitelistAdded.format(profile.name(), profile.uuid()), true);
+		whitelist.add(new UserWhiteListEntry(profile));
+		source.sendSuccess(() -> formats.fwhitelistAdded.format(profile.name(), profile.id()), true);
 	}
 
-	private static void remove(CommandSourceStack source, BedrockProfileResolver.Profile profile) {
+	private static void remove(CommandSourceStack source, NameAndId profile) {
 		UserWhiteList whitelist = source.getServer().getPlayerList().getWhiteList();
-		NameAndId user = new NameAndId(profile.uuid(), profile.name());
-		if (!whitelist.remove(user)) {
+		if (!whitelist.remove(profile)) {
 			source.sendFailure(formats.fwhitelistNotWhitelisted.format(profile.name()));
 			return;
 		}
 		source.getServer().kickUnlistedPlayers();
-		source.sendSuccess(() -> formats.fwhitelistRemoved.format(profile.name(), profile.uuid()), true);
+		source.sendSuccess(() -> formats.fwhitelistRemoved.format(profile.name(), profile.id()), true);
 	}
 }

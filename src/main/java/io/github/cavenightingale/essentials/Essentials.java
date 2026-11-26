@@ -1,13 +1,21 @@
 package io.github.cavenightingale.essentials;
 
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonSerializer;
 
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.rcon.BetterRcon;
+import io.github.cavenightingale.essentials.utils.BedrockProfileCache;
 import io.github.cavenightingale.essentials.utils.Config;
 import io.github.cavenightingale.essentials.utils.ServerTranslation;
 import io.github.cavenightingale.essentials.utils.Warps;
@@ -23,6 +31,17 @@ import net.minecraft.world.level.gamerules.GameRuleCategory;
 public class Essentials implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger("ServerEssentials");
 	public static final Gson GSON = new GsonBuilder().setPrettyPrinting()
+			.registerTypeAdapter(Pattern.class, (JsonSerializer<Pattern>) (pattern, type, context) -> new JsonPrimitive(pattern.pattern()))
+			.registerTypeAdapter(Pattern.class, (JsonDeserializer<Pattern>) (json, type, context) -> {
+				if (!json.isJsonPrimitive() || !json.getAsJsonPrimitive().isString()) {
+					throw new JsonParseException("Expected a regular expression string");
+				}
+				try {
+					return Pattern.compile(json.getAsString());
+				} catch (PatternSyntaxException e) {
+					throw new JsonParseException("Invalid regular expression", e);
+				}
+			})
 			.registerTypeAdapter(Warps.Warp.class, new Warps.Adapter())
 			.registerTypeAdapter(ServerTranslation.Node.class, new ServerTranslation.Adapter()).create();
 	public static GameRule<Boolean> gameruleCreeperGriefing;
@@ -31,6 +50,7 @@ public class Essentials implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		BedrockProfileCache.register();
 		boolean fwhitelistEnabled = Config.config.fwhitelistEnabled;
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) ->
 				EssentialsCommands.onCommandRegister(dispatcher, context, selection, fwhitelistEnabled));

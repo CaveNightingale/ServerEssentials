@@ -12,11 +12,13 @@ import java.io.Writer;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Map;
 import java.util.Objects;
 
 import com.google.gson.JsonParseException;
 
 import io.github.cavenightingale.essentials.Essentials;
+import io.github.cavenightingale.essentials.rcon.BetterRconPear;
 import static io.github.cavenightingale.essentials.Essentials.LOGGER;
 
 public class Config {
@@ -92,4 +94,8 @@ public class Config {
 
 	/** Whether better RCON command output should also be broadcast to in-game admins. */
 	public boolean rconBroadcastToAdmins = false;
+
+	public Map<String, BetterRconPear> adjacentServers = Map.of();
+
+	public int runOnPermissionLevel = 2;
 }

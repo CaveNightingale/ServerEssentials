@@ -32,6 +32,7 @@ import net.minecraft.server.MinecraftServer;
  */
 public class BetterRcon implements Runnable {
 	private static BetterRcon instance;
+	private static BetterRconPeers peers;
 
 	private final MinecraftServer server;
 	private final String password;
@@ -50,8 +51,19 @@ public class BetterRcon implements Runnable {
 
 	/** Registers the server lifecycle hooks. Called once from the mod initializer. */
 	public static void register() {
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> peers = new BetterRconPeers(server));
 		ServerLifecycleEvents.SERVER_STARTED.register(BetterRcon::startServer);
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> shutdown());
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			if (peers != null) {
+				peers.stop();
+				peers = null;
+			}
+			shutdown();
+		});
+	}
+
+	public static BetterRconPeers peers() {
+		return peers;
 	}
 
 	private static void startServer(MinecraftServer server) {

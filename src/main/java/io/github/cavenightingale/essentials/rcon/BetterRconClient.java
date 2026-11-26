@@ -8,15 +8,17 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import io.github.cavenightingale.essentials.Essentials;
-import net.minecraft.commands.CommandSourceStack;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.MinecraftServer;
+
+import static io.github.cavenightingale.essentials.rcon.BetterRconProtocol.*;
 
 /**
  * Handles a single better RCON connection.
@@ -28,16 +30,6 @@ import net.minecraft.server.MinecraftServer;
  * socket as soon as possible.
  */
 public class BetterRconClient implements Runnable {
-	// RCON packet types (identical to the vanilla protocol)
-	private static final int SERVERDATA_RESPONSE_VALUE = 0;
-	private static final int SERVERDATA_EXECCOMMAND = 2;
-	private static final int SERVERDATA_AUTH_RESPONSE = 2;
-	private static final int SERVERDATA_AUTH = 3;
-	private static final int SERVERDATA_AUTH_FAILURE = -1;
-
-	/** Upper bound for a single incoming packet, protects against malformed/hostile input. */
-	private static final int MAX_PACKET_SIZE = 1 << 20;
-
 	private final MinecraftServer server;
 	private final String password;
 	private final boolean broadcastToAdmins;
@@ -84,16 +76,8 @@ public class BetterRconClient implements Runnable {
 	public void run() {
 		try {
 			while (this.running) {
-				int length = Integer.reverseBytes(this.in.readInt());
-				if (length < 10 || length > MAX_PACKET_SIZE) {
-					break;
-				}
-				byte[] payload = new byte[length];
-				this.in.readFully(payload);
-				int id = readInt(payload, 0);
-				int type = readInt(payload, 4);
-				String body = new String(payload, 8, length - 10, StandardCharsets.UTF_8);
-				this.handle(id, type, body);
+				BetterRconProtocol.Packet packet = BetterRconProtocol.read(this.in);
+				this.handle(packet.id(), packet.type(), packet.text());
 			}
 		} catch (IOException ignored) {
 			// connection closed or malformed packet, simply stop
@@ -112,14 +96,14 @@ public class BetterRconClient implements Runnable {
 					this.enqueue(encode(id, SERVERDATA_AUTH_RESPONSE, ""));
 				} else {
 					this.authed = false;
-					this.enqueue(encode(SERVERDATA_AUTH_FAILURE, SERVERDATA_AUTH_RESPONSE, ""));
+					this.enqueue(encode(AUTH_FAILURE_ID, SERVERDATA_AUTH_RESPONSE, ""));
 				}
 			}
 			case SERVERDATA_EXECCOMMAND -> {
 				if (this.authed) {
 					this.execute(body, id);
 				} else {
-					this.enqueue(encode(SERVERDATA_AUTH_FAILURE, SERVERDATA_AUTH_RESPONSE, ""));
+					this.enqueue(encode(AUTH_FAILURE_ID, SERVERDATA_AUTH_RESPONSE, ""));
 				}
 			}
 			default -> this.enqueue(encode(id, SERVERDATA_RESPONSE_VALUE, "Unknown request " + Integer.toHexString(type)));
@@ -131,10 +115,11 @@ public class BetterRconClient implements Runnable {
 		this.server.execute(() -> {
 			BetterRconCommandSource source = new BetterRconCommandSource(this.server, this, requestId);
 			try {
-				CommandSourceStack stack = source.createCommandSourceStack();
-				this.server.getCommands().performPrefixedCommand(stack, command);
+				this.server.getCommands().performPrefixedCommand(source.createCommandSourceStack(), command);
 			} catch (Throwable t) {
 				source.sendSystemMessage(Component.literal("Error executing: " + command + " (" + t.getMessage() + ")"));
+			} finally {
+				source.sendReturnValue(false, 0);
 			}
 		});
 	}
@@ -148,6 +133,30 @@ public class BetterRconClient implements Runnable {
 			return;
 		}
 		this.enqueue(encode(requestId, SERVERDATA_RESPONSE_VALUE, text));
+	}
+
+	public void sendJsonComponent(int requestId, Component component) {
+		if (!this.running) {
+			return;
+		}
+		ComponentSerialization.CODEC.encodeStart(this.server.registryAccess().createSerializationContext(JsonOps.INSTANCE), component)
+				.ifSuccess(json -> this.enqueue(encode(requestId, SERVERDATA_JSON_COMPONENT, json.toString())))
+				.ifError(error -> Essentials.LOGGER.warn("[BetterRCON] Cannot encode command output: {}", error.message()));
+	}
+
+	/** Sends a successful command result using the original request ID. */
+	public void sendReturnValue(int requestId, int value) {
+		this.sendReturnValue(requestId, true, value);
+	}
+
+	/** Sends a signed 32-bit little-endian result followed by a one-byte success flag. */
+	public void sendReturnValue(int requestId, boolean success, int value) {
+		if (!this.running) {
+			return;
+		}
+		byte[] body = ByteBuffer.allocate(RETURN_VALUE_SIZE).order(ByteOrder.LITTLE_ENDIAN)
+				.putInt(value).put((byte) (success ? 1 : 0)).array();
+		this.enqueue(encode(requestId, SERVERDATA_RETURN_VALUE, body));
 	}
 
 	private void enqueue(byte[] packet) {
@@ -170,23 +179,6 @@ public class BetterRconClient implements Runnable {
 			// client gone
 			this.stop();
 		}
-	}
-
-	private static int readInt(byte[] bytes, int offset) {
-		return (bytes[offset + 3] << 24) | ((bytes[offset + 2] & 0xFF) << 16) | ((bytes[offset + 1] & 0xFF) << 8) | (bytes[offset] & 0xFF);
-	}
-
-	/** Encodes a packet in the little-endian RCON wire format. */
-	private static byte[] encode(int id, int type, String body) {
-		byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-		ByteBuffer buffer = ByteBuffer.allocate(bytes.length + 14).order(ByteOrder.LITTLE_ENDIAN);
-		buffer.putInt(bytes.length + 10);
-		buffer.putInt(id);
-		buffer.putInt(type);
-		buffer.put(bytes);
-		buffer.put((byte) 0);
-		buffer.put((byte) 0);
-		return buffer.array();
 	}
 
 	public synchronized void stop() {

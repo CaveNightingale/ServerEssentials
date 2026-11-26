@@ -20,6 +20,18 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	include(implementation("me.lucko:fabric-permissions-api:${project.permissions_api_version}"))
 
+	testImplementation platform("org.junit:junit-bom:5.14.0")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+	useJUnitPlatform()
+	def runtimeDir = layout.buildDirectory.dir("test-runtime")
+	doFirst {
+		runtimeDir.get().asFile.mkdirs()
+	}
+	workingDir = runtimeDir.get().asFile
 }
 
 processResources {
