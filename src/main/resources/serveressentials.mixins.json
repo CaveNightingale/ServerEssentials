@@ -9,8 +9,10 @@
     "EndermanEntityMixin",
     "ExecuteCommandInvoker",
     "FireballMixin",
+    "InventoryServerTickMixin",
     "PlayerListMixin",
     "ServerCommandSourceMixin",
+    "ServerConfigurationPacketListenerMixin",
     "ServerPlayerEntityMixin",
     "ServerPlayerInteractionManagerMixin",
     "ServerPlayerNetworkHandlerMixin"

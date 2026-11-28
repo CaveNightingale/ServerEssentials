@@ -14,6 +14,7 @@ import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 
 import io.github.cavenightingale.essentials.commands.TpaCommand;
+import io.github.cavenightingale.essentials.inventory.ServerInventories;
 import io.github.cavenightingale.essentials.rcon.BetterRcon;
 import io.github.cavenightingale.essentials.utils.BedrockProfileCache;
 import io.github.cavenightingale.essentials.utils.Config;
@@ -57,6 +58,7 @@ public class Essentials implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STARTED.register(EssentialsCommands::loadPermission);
 		ServerTickEvents.END_SERVER_TICK.register(TpaCommand::tick);
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, _ignored0, _ignored1) -> EssentialsCommands.loadPermission(server));
+		ServerInventories.register();
 		BetterRcon.register();
 
 		gameruleCreeperGriefing = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MOBS)

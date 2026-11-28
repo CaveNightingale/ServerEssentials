@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.mojang.authlib.GameProfile;
 
 import io.github.cavenightingale.essentials.commands.HomeCommand;
+import io.github.cavenightingale.essentials.inventory.ServerInventories;
 import io.github.cavenightingale.essentials.misc.SeatEntity;
 import io.github.cavenightingale.essentials.misc.Skull;
 import io.github.cavenightingale.essentials.utils.Config;
@@ -45,6 +46,11 @@ public abstract class ServerPlayerEntityMixin extends Player {
 
 	@Inject(method = "die", at = @At("HEAD"))
 	private void onOnDeath(DamageSource src, CallbackInfo ci) {
+		ServerPlayer dying = (ServerPlayer) (Object) this;
+		ServerInventories inventories = ServerInventories.get(dying.level().getServer());
+		if (inventories != null) {
+			inventories.playerDying(dying);
+		}
 		HomeCommand.setHome((ServerPlayer) (Object) this, "back", null, formats.homeDeath.formatAsString());
 		if(Config.config.dropSkullOnDeath && getLastHurtByMob() instanceof ServerPlayer player && player.gameMode.isSurvival()) {
 			Skull.give(Collections.singleton(getGameProfile()), (ServerPlayer) (Object) this, null);

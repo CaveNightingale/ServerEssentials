@@ -12,8 +12,15 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-import io.github.cavenightingale.essentials.Essentials;
+import com.mojang.brigadier.ParseResults;
 import com.mojang.serialization.JsonOps;
+import io.github.cavenightingale.essentials.Essentials;
+import io.github.cavenightingale.essentials.inventory.ServerInventories;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtException;
+import net.minecraft.nbt.ReportedNbtException;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.MinecraftServer;
@@ -41,6 +48,7 @@ public class BetterRconClient implements Runnable {
 
 	private volatile boolean authed;
 	private volatile boolean running = true;
+	private volatile boolean inventoryConnection;
 	private Thread writer;
 
 	public BetterRconClient(MinecraftServer server, String password, Socket socket, boolean broadcastToAdmins) throws IOException {
@@ -77,7 +85,18 @@ public class BetterRconClient implements Runnable {
 		try {
 			while (this.running) {
 				BetterRconProtocol.Packet packet = BetterRconProtocol.read(this.in);
-				this.handle(packet.id(), packet.type(), packet.text());
+				if (packet.type() == SERVERDATA_INVENTORY_REQUEST) {
+					this.handleInventory(packet);
+				} else if (this.inventoryConnection) {
+					CompoundTag response = new CompoundTag();
+					response.putString("status", "rejected");
+					response.putString("message", "This connection only accepts inventory requests");
+					this.sendInventory(packet.id(), response);
+				} else if (packet.type() == SERVERDATA_INVENTORY_AUTH) {
+					this.authenticateInventory(packet);
+				} else {
+					this.handle(packet.id(), packet.type(), packet.text());
+				}
 			}
 		} catch (IOException ignored) {
 			// connection closed or malformed packet, simply stop
@@ -110,12 +129,70 @@ public class BetterRconClient implements Runnable {
 		}
 	}
 
+	private synchronized void authenticateInventory(Packet packet) throws IOException {
+		ServerInventories inventories = ServerInventories.get(this.server);
+		if (!this.running || this.authed || packet.text().isEmpty() || !packet.text().equals(this.password)
+				|| inventories == null || !inventories.acceptRemote(this)) {
+			this.enqueue(encode(AUTH_FAILURE_ID, SERVERDATA_AUTH_RESPONSE, ""));
+			return;
+		}
+		this.inventoryConnection = true;
+		this.socket.setSoTimeout(30_000);
+		this.socket.setKeepAlive(true);
+		this.authed = true;
+		this.enqueue(encode(packet.id(), SERVERDATA_AUTH_RESPONSE, ""));
+	}
+
+	private void handleInventory(Packet packet) throws IOException {
+		if (!this.authed || !this.inventoryConnection) {
+			this.enqueue(encode(AUTH_FAILURE_ID, SERVERDATA_AUTH_RESPONSE, ""));
+			return;
+		}
+		ServerInventories inventories = ServerInventories.get(this.server);
+		if (inventories == null) {
+			CompoundTag response = new CompoundTag();
+			response.putString("status", "rejected");
+			response.putString("message", "The remote server is shutting down");
+			this.sendInventory(packet.id(), response);
+			return;
+		}
+		CompoundTag request;
+		try {
+			request = InventoryRconConnection.decodeInventory(packet.body());
+		} catch (IOException | NbtException | ReportedNbtException e) {
+			request = new CompoundTag();
+		}
+		inventories.receiveRemote(this, packet.id(), request);
+	}
+
+	public void sendInventory(int id, CompoundTag response) {
+		try {
+			this.sendInventory(inventoryPacket(id, response));
+		} catch (IOException e) {
+			Essentials.LOGGER.warn("[BetterRCON] Cannot encode inventory response", e);
+		}
+	}
+
+	public static byte[] inventoryPacket(int id, CompoundTag response) throws IOException {
+		return InventoryRconConnection.encodeInventory(id, SERVERDATA_INVENTORY_RESPONSE, response);
+	}
+
+	public void sendInventory(byte[] packet) {
+		if (this.running && this.authed) {
+			this.enqueue(packet);
+		}
+	}
+
 	private void execute(String command, int requestId) {
 		// Run on the server thread, but do not block the connection while the command runs.
 		this.server.execute(() -> {
 			BetterRconCommandSource source = new BetterRconCommandSource(this.server, this, requestId);
 			try {
-				this.server.getCommands().performPrefixedCommand(source.createCommandSourceStack(), command);
+				String input = Commands.trimOptionalPrefix(command);
+				Commands commands = this.server.getCommands();
+				ParseResults<CommandSourceStack> parse = commands.getDispatcher().parse(input, source.createCommandSourceStack());
+				BetterRconReturnModifier.prepareParseFailure(parse, source);
+				commands.performCommand(parse, input);
 			} catch (Throwable t) {
 				source.sendSystemMessage(Component.literal("Error executing: " + command + " (" + t.getMessage() + ")"));
 			} finally {
@@ -186,6 +263,12 @@ public class BetterRconClient implements Runnable {
 			return;
 		}
 		this.running = false;
+		if (this.inventoryConnection) {
+			ServerInventories inventories = ServerInventories.get(this.server);
+			if (inventories != null) {
+				inventories.disconnectRemote(this);
+			}
+		}
 		if (this.writer != null) {
 			this.writer.interrupt();
 		}

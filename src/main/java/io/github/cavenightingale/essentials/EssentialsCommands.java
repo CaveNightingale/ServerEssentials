@@ -22,6 +22,7 @@ import io.github.cavenightingale.essentials.commands.HomeCommand;
 import io.github.cavenightingale.essentials.commands.ManCommand;
 import io.github.cavenightingale.essentials.commands.MiscCommand;
 import io.github.cavenightingale.essentials.commands.ServerEssentialsCommand;
+import io.github.cavenightingale.essentials.commands.ServerInventoryCommand;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.commands.WarpCommand;
 import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
@@ -42,6 +43,7 @@ public class EssentialsCommands {
 			FWhitelistCommand.register(dispatcher);
 		}
 		ServerEssentialsCommand.register(dispatcher);
+		ServerInventoryCommand.register(dispatcher);
 		ManCommand.register(dispatcher);
 		registerAliases(dispatcher,new String[][]{
 				{"tpask", "tpa"},

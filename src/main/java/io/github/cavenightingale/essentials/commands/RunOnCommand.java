@@ -23,10 +23,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 
+import static io.github.cavenightingale.essentials.rcon.BetterRconReturnModifier.WITH_RETURN_AND_JSON;
 import static io.github.cavenightingale.essentials.utils.CommandPredicates.opLevel;
 
-final class RunOnCommand {
-	static LiteralArgumentBuilder<CommandSourceStack> build() {
+public final class RunOnCommand {
+	public static LiteralArgumentBuilder<CommandSourceStack> build() {
 		LiteralCommandNode<CommandSourceStack> storeRedirect = Commands.literal("run-on-store").build();
 		return Commands.literal("run-on")
 				.requires(source -> {
@@ -87,7 +88,7 @@ final class RunOnCommand {
 		}
 
 		String command = StringArgumentType.getString(ctx, "command");
-		if (!peer.allows(Commands.trimOptionalPrefix(command))) {
+		if (!peer.allows(command)) {
 			source.sendFailure(Component.literal("Command is not allowed on adjacent server: " + name));
 			return 0;
 		}
@@ -99,8 +100,7 @@ final class RunOnCommand {
 			Essentials.LOGGER.warn("[BetterRCON] Cannot run command on {} while the server is stopping", name);
 			return 1;
 		}
-		String remoteCommand = "serveressentials better-rcon-with-return-and-json \""
-				+ command.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+		String remoteCommand = "serveressentials " + WITH_RETURN_AND_JSON + " " + command;
 		connections.execute(name, peer, remoteCommand, message -> {
 			if (!source.isSilent()) {
 				((CommandSourceWithOutput) source).serveressentials_getOutput().sendSystemMessage(message);
@@ -121,8 +121,5 @@ final class RunOnCommand {
 	private static Map<String, BetterRconPear> peers() {
 		Map<String, BetterRconPear> peers = Config.config.adjacentServers;
 		return peers == null ? Map.of() : peers;
-	}
-
-	private RunOnCommand() {
 	}
 }

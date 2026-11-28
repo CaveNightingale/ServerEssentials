@@ -29,25 +29,26 @@ public class MiscCommand {
 				.then(Commands.argument("offset", DoubleArgumentType.doubleArg()).requires(opLevel(2)).executes(s -> execSit(s.getSource(), DoubleArgumentType.getDouble(s, "offset")))));
 	}
 
-	static int execAfk(ServerPlayer src) {
+	private static int execAfk(ServerPlayer src) {
 		PlayerData data = PlayerData.get(src);
 		data.setServerEssentials_afk(!data.isServerEssentials_afk());
 		return 0;
 	}
-	static int execHat(ServerPlayer player) {
+
+	private static int execHat(ServerPlayer player) {
 		ItemStack hand = player.getMainHandItem(), head = player.getItemBySlot(EquipmentSlot.HEAD);
 		player.getInventory().setItem(player.getInventory().getSelectedSlot(), head);
 		player.setItemSlot(EquipmentSlot.HEAD, hand);
 		return 1;
 	}
 
-	static int execPing(CommandSourceStack src) throws CommandSyntaxException {
+	private static int execPing(CommandSourceStack src) throws CommandSyntaxException {
 		int ping = src.getPlayerOrException().connection.latency();
 		src.sendSuccess(() -> Component.literal("Ping: " + ping + "ms"), false);
 		return ping;
 	}
 
-	static int execFly(CommandSourceStack src) throws CommandSyntaxException {
+	private static int execFly(CommandSourceStack src) throws CommandSyntaxException {
 		ServerPlayer player = src.getPlayerOrException();
 		if(player.gameMode.getGameModeForPlayer().isSurvival()) {
 			Abilities abilities = player.getAbilities();
@@ -61,7 +62,7 @@ public class MiscCommand {
 		}
 	}
 
-	static int execSit(CommandSourceStack src, double offset) throws CommandSyntaxException {
+	private static int execSit(CommandSourceStack src, double offset) throws CommandSyntaxException {
 		if(!SeatEntity.sit(src.getPlayerOrException(), BlockPos.containing(src.getPosition()), offset)) {
 			src.sendFailure(formats.miscSitFailed.format());
 			return 0;

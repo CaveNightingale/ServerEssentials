@@ -13,10 +13,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 public class TpaCommand {
-	record TpaRequest(UUID from, UUID to, long time, boolean reverse) {
+	private record TpaRequest(UUID from, UUID to, long time, boolean reverse) {
 		public void accept(MinecraftServer server) {
 			ServerPlayer from1 = server.getPlayerList().getPlayer(from);
 			ServerPlayer to1 = server.getPlayerList().getPlayer(to);
@@ -26,7 +27,7 @@ public class TpaCommand {
 					from1 = to1;
 					to1 = tmp;
 				}
-				if(from1.level() instanceof net.minecraft.server.level.ServerLevel dest) {
+				if(from1.level() instanceof ServerLevel dest) {
 					from1.teleportTo(dest, to1.getX(), to1.getY(), to1.getZ(), java.util.Set.of(), to1.getYRot(), to1.getXRot(), true);
 				}
 				from1.sendSystemMessage(formats.tpaAccepted.format().withStyle(ChatFormatting.GREEN), false);
@@ -74,7 +75,7 @@ public class TpaCommand {
 		}));
 	}
 
-	public static LinkedList<TpaRequest> requests = new LinkedList<>();
+	private static final LinkedList<TpaRequest> requests = new LinkedList<>();
 
 	public static void tick(MinecraftServer server) {
 		while(!requests.isEmpty() && requests.peek().time < System.currentTimeMillis() - 1000 * 120) {

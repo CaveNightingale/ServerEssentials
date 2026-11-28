@@ -33,11 +33,7 @@ public class ManCommand {
 
 	final static Pattern ENTRY_REGEX = Pattern.compile("^[a-z|0-9|\\\\.]*$");
 
-	static boolean hasManPage() {
-		return false;
-	}
-
-	static int execMan(@Nullable String entry, @NotNull CommandSourceStack src, String index) {
+	private static int execMan(@Nullable String entry, @NotNull CommandSourceStack src, String index) {
 		CompletableFuture.runAsync(() -> {
 			String actualEntry = entry;
 			String actualIndex = index;
@@ -84,11 +80,11 @@ public class ManCommand {
 		return 1;
 	}
 
-	static CompletableFuture<Suggestions> suggestManPage(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+	private static CompletableFuture<Suggestions> suggestManPage(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
 		return builder.buildFuture();
 	}
 
-	static int execManView(String text, CommandSourceStack src) {
+	private static int execManView(String text, CommandSourceStack src) {
 		try {
 			TextRuntime env = new TextRuntime().applyModifier(TextLibrary::openStyles, TextLibrary::openPages);
 			List<Component> lines = TextCompiler.compile(text).execute(env, null).toLines();
