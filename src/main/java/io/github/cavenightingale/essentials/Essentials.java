@@ -17,6 +17,7 @@ import io.github.cavenightingale.essentials.gui.QuickMenu;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.inventory.ServerInventories;
 import io.github.cavenightingale.essentials.rcon.BetterRcon;
+import io.github.cavenightingale.essentials.tasks.TaskBoard;
 import io.github.cavenightingale.essentials.utils.BedrockProfileCache;
 import io.github.cavenightingale.essentials.utils.Config;
 import io.github.cavenightingale.essentials.utils.ServerTranslation;
@@ -53,7 +54,12 @@ public class Essentials implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		BedrockProfileCache.register();
-		QuickMenu.register();
+		if (Config.config.guiEnabled) {
+			QuickMenu.register();
+		}
+		if (Config.config.taskEnabled) {
+			TaskBoard.register();
+		}
 		boolean fwhitelistEnabled = Config.config.fwhitelistEnabled;
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) ->
 				EssentialsCommands.onCommandRegister(dispatcher, context, selection, fwhitelistEnabled));

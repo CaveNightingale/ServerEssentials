@@ -2,6 +2,13 @@ package io.github.cavenightingale.essentials.gui;
 
 import io.github.cavenightingale.essentials.commands.ManCommand;
 import io.github.cavenightingale.essentials.gui.MenuDialog.Screen;
+import io.github.cavenightingale.essentials.rcon.BetterRconPear;
+import io.github.cavenightingale.essentials.tasks.TaskBoard;
+import io.github.cavenightingale.essentials.utils.Config;
+import net.minecraft.network.chat.Component;
+
+import java.util.List;
+import java.util.Objects;
 
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
 
@@ -30,6 +37,12 @@ public final class MainMenu {
 			home.button(formats.guiTransfers.format(), () -> teleports.open(0));
 		}
 		inventories.addEntry(home);
+		if (menu.canUse(TaskBoard.COMMAND)) {
+			home.button(formats.guiTasks.format(), menu::openTasks);
+		}
+		if (!serverNames().isEmpty()) {
+			home.button(formats.guiOtherServers.format(), () -> servers(0));
+		}
 		if (menu.canUse("hat") || menu.canUse("fly") || menu.canUse("afk") || menu.canUse("ping") || menu.canUse("sit")) {
 			home.button(formats.guiUtilities.format(), this::utilities);
 		}
@@ -40,6 +53,32 @@ public final class MainMenu {
 			home.message(formats.guiNoActions.format());
 		}
 		menu.show(home);
+	}
+
+	public void servers(int page) {
+		MenuDialog dialog = new MenuDialog(Screen.SERVERS);
+		List<String> names = serverNames();
+		int current = MenuDialog.pageIndex(page, names.size());
+		if (names.isEmpty()) {
+			dialog.message(formats.guiNoOtherServers.format());
+		}
+		for (String name : MenuDialog.pageEntries(names, current)) {
+			// The client must send this command so Velocity can intercept it.
+			dialog.commandButton(Component.literal(name), "/server " + name);
+		}
+		dialog.pagination(current, names.size(), this::servers);
+		menu.show(dialog, formats.guiBackToMain.format(), this::open);
+	}
+
+	private static List<String> serverNames() {
+		if (Config.config.adjacentServers == null) {
+			return List.of();
+		}
+		return Config.config.adjacentServers.values().stream().filter(Objects::nonNull)
+				.map(BetterRconPear::velocityName).filter(Objects::nonNull).map(String::strip)
+				.filter(name -> !name.isEmpty() && name.codePoints().noneMatch(c -> Character.isWhitespace(c)
+						|| Character.isSpaceChar(c) || Character.isISOControl(c) || c == '§'))
+				.distinct().sorted(String.CASE_INSENSITIVE_ORDER.thenComparing(String::compareTo)).toList();
 	}
 
 	public void utilities() {

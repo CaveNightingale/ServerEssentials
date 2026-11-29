@@ -78,6 +78,6 @@ public class Updater {
 	}
 
 	public static void tryUpdateConfig() {
-		Config.save(Config.load(Config.class, "config"), "config");
+		Config.save(Config.loadConfig(), "config");
 	}
 }

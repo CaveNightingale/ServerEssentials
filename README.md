@@ -33,12 +33,18 @@
 * 手册入口需要 `config/Essentials/manpages/_index.txt`。`/man [entry]` 将手册显示在聊天栏，`/serveressentials gui man [entry]` 将手册显示在菜单中。
 * 手册内可用 `\see(example.page){查看条目}` 链接其他条目，点击后会在当前界面打开。`\url(https://example.com){查看网页}` 创建网页链接。
 * /serveressentials reload 重新加载配置文件（命令权限除外）
+* `/serveressentials config` 将当前生效的配置导出到 `config/Essentials/config.json.default`，补齐省略字段的默认值。
 * /serveressentials update 将配置文件更新到最新版本的格式
 * `/serveressentials run-on <server_name> "command" [store result|success ...] [then <command>]` 异步执行邻接服务器上的命令。受理时立即返回 1，服务器未配置或命令未获允许时返回 0。对端返回后在本服写入可选的存储目标，再以原命令来源执行可选的 `then` 命令。
 
-邻接服务器在 `config/Essentials/config.json` 中配置。
+邻接服务器在 `config/Essentials/config.json` 中配置。为某一项填写 `velocityName` 后，主菜单的「其他子服」会列出该名称，点击由玩家客户端发送 `/server <velocityName>`。名称需与 Velocity 中注册的名称一致。未设置或留空的子服不会出现在列表。
 
-同一文件中的 `quickMenu` 和 `quickMenuWithTpask` 分别配置两份 G 键首页。每项包含 `label` 和 `command`，按钮按数组顺序显示。省略 `quickMenu` 使用默认首页，省略 `quickMenuWithTpask` 会在普通首页前加入接受和拒绝请求。设为 `[]` 可以使用空首页。配置在服务端重启后生效。
+功能开关也位于 `config/Essentials/config.json`。两个开关默认都是 `false`，改动后重启服务端生效。
+
+- `taskEnabled` 启用工程任务和 `/task`。同时开启 `guiEnabled` 时，主菜单会显示「工程列表」。
+- `guiEnabled` 启用 ServerEssentials 对话框菜单和 G 键快捷入口。
+
+同一文件中的 `quickMenu` 和 `quickMenuWithTpask` 分别配置两份 G 键首页。每项包含 `label` 和 `command`，按钮按数组顺序显示。两个字段各有默认值，可以用 `/serveressentials config` 查看。设为 `[]` 可以使用空首页。配置在服务端重启后生效。
 
 ```json
 {
@@ -61,6 +67,7 @@
       "host": "127.0.0.1",
       "port": 25575,
       "password": "example",
+      "velocityName": "survival",
       "allow": ["list", "time query (day|daytime|gametime)"]
     }
   }
@@ -76,6 +83,25 @@ serveressentials run-on survival "time query day" store result score #remote day
 连接会复用到关服或对端断开。连接失败会写入日志，本次请求到此结束，无存储或 `then` 操作。每条连接保留最近 256 个已完成请求的输出路由，用于转发迟到的输出。
 
 BetterRcon 客户端可用 `/serveressentials better-rcon-with-return-and-json time query day` 获取原始聊天组件。类型 5 的包体为 UTF-8 JSON。`better-rcon-with-return` 也直接接子命令。两个返回命令都使用同一种类型 3 包体，先发送 4 字节小端有符号整数，再发送 1 字节成功标志（0 或 1）。
+
+### 工程列表
+
+通过主菜单打开。登录玩家可以搜索和浏览公开工程，认领开放任务，在「我的任务」提交完成。工程负责人可以添加子任务、指派在线玩家、验收或退回。子任务全部验收后，父任务才能提交结项。截止日期按 UTC 当天结束计算，执行人上线时会收到自己的逾期汇总。
+
+发布工程使用权限节点 `serveressentials.tasks.publish`。跨工程管理及归档、恢复使用 `serveressentials.tasks.moderate`。两者默认允许 OP 等级 2 及以上玩家使用，可用 LuckPerms 调整。
+
+聊天栏输入 `/task` 或 `/task overview` 查看临期、逾期和高优先级任务，`/task help` 显示完整用法。任务参数支持 UUID 或点路径，例如 `/task detail '女巫塔.铺地板'`。中文或含空格的路径用单引号，例如 `'女巫塔.铺黑色玻璃 地板'`。同名或标题本身包含点号的任务可通过 UUID 操作。按 Tab 可补全任务路径、玩家名和常用参数。批量指派或移除时，每个玩家名都可以单独补全。
+
+| 操作 | 子命令 |
+| --- | --- |
+| 浏览 | `list [页码]`、`list-all [任务或 -all] [页码]`、`detail <任务>`、`player [玩家] [页码]` |
+| 创建与编辑 | `add <任务路径> [描述]`、`rename <任务> <新标题>`、`change <任务> [描述]`、`criteria <任务> [完成标准]` |
+| 截止日期与优先级 | `deadline <任务> <相对天数或 clear>`（支持小数）、`priority <任务> <0–9 或 clear>` |
+| 认领与指派 | `claimable <任务> <true 或 false>`、`claim <任务>`、`leave <任务>`、`res <任务> [在线玩家…]`、`unres <任务> [玩家…或 -all]`（完整写法为 `responsible`、`unresponsible`） |
+| 提交与验收 | `submit <任务>`、`approve <任务>`、`return <任务> <理由>`、`done <任务>`（提交，或由有权者验收）、`undone <任务>`（重新打开已完成任务） |
+| 站务 | `archive <工程>`、`restore <工程>`、`remove <任务>`（永久移除整个分支，别名 `rm`、`delete`、`del`） |
+
+`add` 会一并创建缺失的父任务。工程保存在 `config/Essentials/tasks.json`，独立于世界存档。
 
 ### 跨服背包
 
@@ -127,3 +153,4 @@ BetterRcon 客户端可用 `/serveressentials better-rcon-with-return-and-json t
 本程序的以下部分由 AI 生成：
 - 跨服背包： GPT-6.2 Sol https://chatgpt.com。
 - 对话框界面： GPT-6.2 Sol https://chatgpt.com。
+- 工程列表： GPT-6.2 Sol https://chatgpt.com。

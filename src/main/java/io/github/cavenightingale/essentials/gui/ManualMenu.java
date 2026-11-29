@@ -4,6 +4,7 @@ import io.github.cavenightingale.essentials.commands.GuiCommand;
 import io.github.cavenightingale.essentials.commands.ManCommand;
 import io.github.cavenightingale.essentials.gui.MenuDialog.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.util.List;
 
@@ -22,7 +23,16 @@ public final class ManualMenu {
 
 	public static void show(PlayerMenu menu, String shownEntry, List<Component> lines) {
 		MenuDialog manual = new MenuDialog(shownEntry.isEmpty() ? Screen.MANUAL.title() : formats.guiManualEntry.format(shownEntry));
-		lines.forEach(manual::message);
+		if (!lines.isEmpty()) {
+			MutableComponent body = Component.empty();
+			for (int i = 0; i < lines.size(); i++) {
+				if (i > 0) {
+					body.append("\n");
+				}
+				body.append(lines.get(i));
+			}
+			manual.message(body);
+		}
 		if (!shownEntry.isEmpty() && menu.canReadManual(false) && ManCommand.hasHomePage()) {
 			menu.show(manual, formats.guiManualHome.format(), () -> open(menu));
 		} else {

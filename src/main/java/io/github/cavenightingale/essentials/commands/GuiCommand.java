@@ -7,6 +7,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.cavenightingale.essentials.gui.MenuDialog.Screen;
 import io.github.cavenightingale.essentials.gui.PlayerMenu;
+import io.github.cavenightingale.essentials.utils.Config;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.CompoundTagArgument;
@@ -20,6 +21,9 @@ public final class GuiCommand {
 	public static LiteralArgumentBuilder<CommandSourceStack> build() {
 		LiteralArgumentBuilder<CommandSourceStack> open = Commands.literal("open");
 		for (Screen screen : Screen.values()) {
+			if (screen == Screen.TASKS && !Config.config.taskEnabled) {
+				continue;
+			}
 			open.then(Commands.literal(screen.commandName())
 					.executes(ctx -> PlayerMenu.openScreen(ctx.getSource().getPlayerOrException(), screen)));
 		}

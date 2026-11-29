@@ -27,6 +27,7 @@ public final class PlayerMenu {
 	private final TeleportMenu teleports;
 	private final InventoryMenu inventories;
 	private final MainMenu main;
+	private final TaskMenu tasks;
 	private MenuDialog page;
 	private Dialog dialog;
 	private long manualRequest;
@@ -37,6 +38,7 @@ public final class PlayerMenu {
 		this.teleports = new TeleportMenu(this, player);
 		this.inventories = new InventoryMenu(this);
 		this.main = new MainMenu(this, locations, teleports, inventories);
+		this.tasks = new TaskMenu(this, player);
 	}
 
 	public static boolean openRegistered(ServerPlayer player, Holder<Dialog> dialog) {
@@ -61,6 +63,8 @@ public final class PlayerMenu {
 			case DELETE_HOME, CONFIRM_DELETE_HOME -> menu.locations.deleteHomes(0, 0);
 			case TRANSFERS, TRANSFER_TARGET -> menu.teleports.open(0);
 			case INVENTORIES -> menu.inventories.open();
+			case SERVERS -> menu.main.servers(0);
+			case TASKS -> menu.openTasks();
 			case UTILITIES -> menu.main.utilities();
 			case MANUAL -> {
 				menu.openMain();
@@ -165,6 +169,10 @@ public final class PlayerMenu {
 		return hasEntry
 				? canUse("man", "entry") && canUse("serveressentials", "gui", "man", "entry")
 				: canUse("man") && canUse("serveressentials", "gui", "man");
+	}
+
+	public void openTasks() {
+		tasks.open();
 	}
 
 	public void openMain() {

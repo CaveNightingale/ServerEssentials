@@ -22,7 +22,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DialogTags;
 import net.minecraft.tags.TagNetworkSerialization;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -49,32 +48,12 @@ public final class QuickMenu {
 	}
 
 	public static boolean isMainDialog(Holder<Dialog> dialog) {
-		return dialog.is(MAIN) || dialog.is(WITH_TPASK);
+		return Config.config.guiEnabled && (dialog.is(MAIN) || dialog.is(WITH_TPASK));
 	}
 
 	private static void registerDialogs(Registry<Dialog> registry) {
-		List<QuickMenuEntry> main = Config.config.quickMenu;
-		if (main == null) {
-			main = defaultEntries();
-		}
-		List<QuickMenuEntry> withTpask = Config.config.quickMenuWithTpask;
-		if (withTpask == null) {
-			withTpask = new ArrayList<>();
-			withTpask.add(new QuickMenuEntry(formats.guiQuickAcceptRequest.formatAsString(), "/tpaccept"));
-			withTpask.add(new QuickMenuEntry(formats.guiQuickDenyRequest.formatAsString(), "/tpdeny"));
-			withTpask.addAll(main);
-		}
-		Registry.register(registry, MAIN, build(main));
-		Registry.register(registry, WITH_TPASK, build(withTpask));
-	}
-
-	private static List<QuickMenuEntry> defaultEntries() {
-		return List.of(
-				new QuickMenuEntry(formats.guiLocations.formatAsString(), "/serveressentials gui open locations"),
-				new QuickMenuEntry(formats.guiTransfers.formatAsString(), "/serveressentials gui open transfers"),
-				new QuickMenuEntry(formats.guiInventories.formatAsString(), "/serveressentials gui open inventories"),
-				new QuickMenuEntry(formats.guiUtilities.formatAsString(), "/serveressentials gui open utilities"),
-				new QuickMenuEntry(formats.guiManual.formatAsString(), "/serveressentials gui open manual"));
+		Registry.register(registry, MAIN, build(Config.config.quickMenu));
+		Registry.register(registry, WITH_TPASK, build(Config.config.quickMenuWithTpask));
 	}
 
 	private static Dialog build(List<QuickMenuEntry> entries) {
@@ -94,6 +73,9 @@ public final class QuickMenu {
 	}
 
 	public static void refresh(ServerPlayer player) {
+		if (!Config.config.guiEnabled) {
+			return;
+		}
 		Registry<Dialog> registry = player.registryAccess().lookupOrThrow(Registries.DIALOG);
 		var quickActions = registry.get(DialogTags.QUICK_ACTIONS);
 		if (quickActions.isEmpty() || quickActions.get().stream().noneMatch(QuickMenu::isMainDialog)) {

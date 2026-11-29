@@ -12,6 +12,9 @@ import java.io.Writer;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,7 +26,39 @@ import io.github.cavenightingale.essentials.rcon.BetterRconPear;
 import static io.github.cavenightingale.essentials.Essentials.LOGGER;
 
 public class Config {
-	public static Config config = load(Config.class, "config");
+	public static Config config = loadConfig();
+
+	public static Config loadConfig() {
+		Config loaded = load(Config.class, "config");
+		if (loaded.quickMenu == null || loaded.quickMenuWithTpask == null) {
+			Config defaults = new Config();
+			loaded.quickMenu = Objects.requireNonNullElse(loaded.quickMenu, defaults.quickMenu);
+			loaded.quickMenuWithTpask = Objects.requireNonNullElse(loaded.quickMenuWithTpask, defaults.quickMenuWithTpask);
+		}
+		return loaded;
+	}
+
+	public static void reload() {
+		Config loaded = loadConfig();
+		// These features register commands and lifecycle hooks at startup.
+		loaded.taskEnabled = config.taskEnabled;
+		loaded.guiEnabled = config.guiEnabled;
+		config = loaded;
+	}
+
+	public static Path exportCurrent() throws IOException {
+		Path directory = Files.createDirectories(Path.of("config", "Essentials"));
+		Path target = directory.resolve("config.json.default");
+		Path temporary = Files.createTempFile(directory, "config-", ".tmp");
+		try {
+			try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+				Essentials.GSON.toJson(config, writer);
+			}
+			return Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+		} finally {
+			Files.deleteIfExists(temporary);
+		}
+	}
 
 	public static <T> T load(Class<T> type, String jsonName, String prefix) {
 		File parent = new File("config/Essentials" + prefix);
@@ -76,6 +111,12 @@ public class Config {
 
 	public boolean dropSkullOnDeath = true;
 
+	/** Enables the task board and /task. Requires a server restart. */
+	public boolean taskEnabled = false;
+
+	/** Enables the ServerEssentials dialog menus. Requires a server restart. */
+	public boolean guiEnabled = false;
+
 	/** Enables the Geyser Global API based whitelist command polyfill. Requires a server restart. */
 	public boolean fwhitelistEnabled = false;
 
@@ -103,6 +144,21 @@ public class Config {
 	public List<QuickMenuEntry> quickMenu;
 
 	public List<QuickMenuEntry> quickMenuWithTpask;
+
+	public Config() {
+		ServerTranslation defaults = new ServerTranslation();
+		quickMenu = List.of(
+				new QuickMenuEntry(defaults.guiLocations.formatAsString(), "/serveressentials gui open locations"),
+				new QuickMenuEntry(defaults.guiTransfers.formatAsString(), "/serveressentials gui open transfers"),
+				new QuickMenuEntry(defaults.guiInventories.formatAsString(), "/serveressentials gui open inventories"),
+				new QuickMenuEntry(defaults.guiUtilities.formatAsString(), "/serveressentials gui open utilities"),
+				new QuickMenuEntry(defaults.guiManual.formatAsString(), "/serveressentials gui open manual"));
+		List<QuickMenuEntry> withTpask = new ArrayList<>();
+		withTpask.add(new QuickMenuEntry(defaults.guiQuickAcceptRequest.formatAsString(), "/tpaccept"));
+		withTpask.add(new QuickMenuEntry(defaults.guiQuickDenyRequest.formatAsString(), "/tpdeny"));
+		withTpask.addAll(quickMenu);
+		quickMenuWithTpask = List.copyOf(withTpask);
+	}
 
 	public record QuickMenuEntry(String label, String command) {}
 }

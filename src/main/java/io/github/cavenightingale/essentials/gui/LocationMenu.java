@@ -92,7 +92,7 @@ public final class LocationMenu {
 			form.input("description", formats.guiHomeDescription.format(), DESCRIPTION_LIMIT);
 		}
 		// Vanilla escapes text substitutions for SNBT strings before running the command.
-		form.formButton(formats.guiSaveHome.format(), "{name:\"$(name)\",description:\"$(description)\"}", payload -> {
+		form.footerButton(formats.guiSaveHome.format(), "{name:\"$(name)\",description:\"$(description)\"}", payload -> {
 			String name = payload.getStringOr("name", "");
 			String description = payload.getStringOr("description", "");
 			if (!validInput(name, NAME_LIMIT) || name.isBlank() || !validInput(description, DESCRIPTION_LIMIT)) {

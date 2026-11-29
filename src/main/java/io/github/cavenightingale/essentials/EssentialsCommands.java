@@ -22,9 +22,11 @@ import io.github.cavenightingale.essentials.commands.ManCommand;
 import io.github.cavenightingale.essentials.commands.MiscCommand;
 import io.github.cavenightingale.essentials.commands.ServerEssentialsCommand;
 import io.github.cavenightingale.essentials.commands.ServerInventoryCommand;
+import io.github.cavenightingale.essentials.commands.TaskCommand;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.commands.WarpCommand;
 import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
+import io.github.cavenightingale.essentials.utils.Config;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -43,6 +45,9 @@ public class EssentialsCommands {
 		ServerEssentialsCommand.register(dispatcher);
 		ServerInventoryCommand.register(dispatcher);
 		ManCommand.register(dispatcher);
+		if (Config.config.taskEnabled) {
+			TaskCommand.register(dispatcher);
+		}
 		registerAliases(dispatcher,new String[][]{
 				{"tpask", "tpa"},
 				{"tpyes", "tpaccept"},
