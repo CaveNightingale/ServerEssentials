@@ -1,0 +1,179 @@
+package io.github.cavenightingale.essentials.gui;
+
+import com.google.gson.JsonPrimitive;
+import com.mojang.serialization.JsonOps;
+import io.github.cavenightingale.essentials.utils.ServerTranslation;
+import net.minecraft.core.HolderSet;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.dialog.ActionButton;
+import net.minecraft.server.dialog.CommonButtonData;
+import net.minecraft.server.dialog.CommonDialogData;
+import net.minecraft.server.dialog.Dialog;
+import net.minecraft.server.dialog.DialogAction;
+import net.minecraft.server.dialog.DialogListDialog;
+import net.minecraft.server.dialog.Input;
+import net.minecraft.server.dialog.MultiActionDialog;
+import net.minecraft.server.dialog.NoticeDialog;
+import net.minecraft.server.dialog.action.Action;
+import net.minecraft.server.dialog.action.CommandTemplate;
+import net.minecraft.server.dialog.action.ParsedTemplate;
+import net.minecraft.server.dialog.action.StaticAction;
+import net.minecraft.server.dialog.body.DialogBody;
+import net.minecraft.server.dialog.body.PlainMessage;
+import net.minecraft.server.dialog.input.TextInput;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.IntConsumer;
+
+import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
+
+public final class MenuDialog {
+	private static final int PAGE_SIZE = 8;
+	private static final int BUTTON_WIDTH = 145;
+
+	public enum Screen {
+		MAIN("main", text -> text.guiMain),
+		LOCATIONS("locations", text -> text.guiLocations),
+		SET_HOME("set_home", text -> text.guiSetPrivateLocation),
+		DELETE_HOME("delete_home", text -> text.guiDeletePrivateLocation),
+		CONFIRM_DELETE_HOME("confirm_delete_home", text -> text.guiDeletePrivateLocation),
+		TRANSFERS("transfers", text -> text.guiTransfers),
+		TRANSFER_TARGET("transfer_target", text -> text.guiTransfers),
+		INVENTORIES("inventories", text -> text.guiInventories),
+		UTILITIES("utilities", text -> text.guiUtilities),
+		MANUAL("manual", text -> text.guiManual);
+
+		private final String commandName;
+		private final Function<ServerTranslation, ServerTranslation.Node> title;
+
+		Screen(String commandName, Function<ServerTranslation, ServerTranslation.Node> title) {
+			this.commandName = commandName;
+			this.title = title;
+		}
+
+		public String commandName() {
+			return commandName;
+		}
+
+		public Component title() {
+			return title.apply(formats).format();
+		}
+	}
+
+	private final String token = UUID.randomUUID().toString();
+	private final Component title;
+	private final List<Consumer<CompoundTag>> callbacks = new ArrayList<>();
+	private final List<ActionButton> buttons = new ArrayList<>();
+	private final List<DialogBody> body = new ArrayList<>();
+	private final List<Input> inputs = new ArrayList<>();
+	private ActionButton back;
+
+	public MenuDialog(Screen screen) {
+		this(screen.title());
+	}
+
+	public MenuDialog(Component title) {
+		this.title = title;
+	}
+
+	public boolean hasButtons() {
+		return !buttons.isEmpty();
+	}
+
+	public void message(Component contents) {
+		body.add(new PlainMessage(contents, 290));
+	}
+
+	public void input(String key, Component label, int maxLength) {
+		inputs.add(new Input(key, new TextInput(200, label, true, "", maxLength, Optional.empty())));
+	}
+
+	public void button(Component label, Runnable action) {
+		button(label, null, action);
+	}
+
+	public void button(Component label, Component tooltip, Runnable action) {
+		buttons.add(action(label, tooltip, null, ignored -> action.run()));
+	}
+
+	public void commandButton(Component label, String command) {
+		buttons.add(actionButton(label, null, runCommand(command)));
+	}
+
+	public void formButton(Component label, String arguments, Consumer<CompoundTag> action) {
+		buttons.add(action(label, null, arguments, action));
+	}
+
+	public void back(Component label, Runnable goBack) {
+		back = action(label, null, null, ignored -> goBack.run());
+	}
+
+	public boolean click(String page, int button, CompoundTag form) {
+		if (!token.equals(page) || button < 0 || button >= callbacks.size()) {
+			return false;
+		}
+		callbacks.get(button).accept(form);
+		return true;
+	}
+
+	private ActionButton action(Component label, Component tooltip, String arguments, Consumer<CompoundTag> handler) {
+		String command = "/serveressentials gui action " + token + " " + callbacks.size();
+		callbacks.add(handler);
+		Action action = arguments == null ? runCommand(command)
+				: new CommandTemplate(ParsedTemplate.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive(command + " " + arguments)).getOrThrow());
+		return actionButton(label, tooltip, action);
+	}
+
+	private static Action runCommand(String command) {
+		return new StaticAction(new ClickEvent.RunCommand(command));
+	}
+
+	public static int pageIndex(int index, int size) {
+		return Math.clamp(index, 0, (size - 1) / PAGE_SIZE);
+	}
+
+	public static <T> List<T> pageEntries(List<T> entries, int page) {
+		int start = page * PAGE_SIZE;
+		return entries.subList(start, Math.min(start + PAGE_SIZE, entries.size()));
+	}
+
+	public void pagination(int index, int size, IntConsumer show) {
+		if (size > PAGE_SIZE) {
+			message(formats.guiPageNumber.format(index + 1, (size - 1) / PAGE_SIZE + 1));
+		}
+		if (index > 0) {
+			button(formats.guiPreviousPage.format(), () -> show.accept(index - 1));
+		}
+		if ((index + 1) * PAGE_SIZE < size) {
+			button(formats.guiNextPage.format(), () -> show.accept(index + 1));
+		}
+	}
+
+	public Dialog build() {
+		return build(DialogAction.NONE);
+	}
+
+	public Dialog build(DialogAction afterAction) {
+		CommonDialogData common = common(title, afterAction, List.copyOf(body), List.copyOf(inputs));
+		if (buttons.isEmpty()) {
+			return back == null ? new DialogListDialog(common, HolderSet.direct(List.of()), Optional.empty(), 1, BUTTON_WIDTH)
+					: new NoticeDialog(common, back);
+		}
+		return new MultiActionDialog(common, List.copyOf(buttons), Optional.ofNullable(back), 2);
+	}
+
+	private static CommonDialogData common(Component title, DialogAction afterAction, List<DialogBody> body, List<Input> inputs) {
+		return new CommonDialogData(title, Optional.empty(), true, false, afterAction, body, inputs);
+	}
+
+	private static ActionButton actionButton(Component label, Component tooltip, Action action) {
+		return new ActionButton(new CommonButtonData(label, Optional.ofNullable(tooltip), BUTTON_WIDTH), Optional.ofNullable(action));
+	}
+}

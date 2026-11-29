@@ -2,10 +2,10 @@ package io.github.cavenightingale.essentials.commands;
 
 import java.util.Collection;
 
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
@@ -25,8 +25,8 @@ import net.minecraft.server.players.ServerOpList;
 import net.minecraft.server.players.ServerOpListEntry;
 
 public class EssPermCommand {
-	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-		dispatcher.register(Commands.literal("essperm").requires(opLevel(4))
+	public static LiteralArgumentBuilder<CommandSourceStack> build() {
+		return Commands.literal("essperm").requires(opLevel(4))
 				.then(Commands.literal("command")
 						.then(Commands.literal("set")
 								.then(Commands.argument("commandNode", StringArgumentType.string())
@@ -39,7 +39,7 @@ public class EssPermCommand {
 						.then(Commands.literal("operator").executes(EssPermCommand::listOperators)
 								.then(Commands.argument("player", GameProfileArgument.gameProfile())
 										.then(Commands.argument("level", IntegerArgumentType.integer(0, 4))
-												.then(Commands.argument("byPassPlayerLimit", BoolArgumentType.bool()).executes(EssPermCommand::usermodOperator)))))));
+												.then(Commands.argument("byPassPlayerLimit", BoolArgumentType.bool()).executes(EssPermCommand::usermodOperator))))));
 	}
 
 	private static int setCommandPermission(CommandContext<CommandSourceStack> ctx, boolean recursion) {

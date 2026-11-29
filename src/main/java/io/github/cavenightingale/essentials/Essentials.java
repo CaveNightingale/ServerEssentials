@@ -13,6 +13,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 
+import io.github.cavenightingale.essentials.gui.QuickMenu;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.inventory.ServerInventories;
 import io.github.cavenightingale.essentials.rcon.BetterRcon;
@@ -52,6 +53,7 @@ public class Essentials implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		BedrockProfileCache.register();
+		QuickMenu.register();
 		boolean fwhitelistEnabled = Config.config.fwhitelistEnabled;
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) ->
 				EssentialsCommands.onCommandRegister(dispatcher, context, selection, fwhitelistEnabled));

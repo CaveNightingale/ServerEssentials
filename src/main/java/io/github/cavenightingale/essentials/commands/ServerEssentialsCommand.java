@@ -24,6 +24,8 @@ import static io.github.cavenightingale.essentials.utils.ServerTranslation.forma
 public class ServerEssentialsCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("serveressentials")
+				.then(GuiCommand.build())
+				.then(EssPermCommand.build())
 				.then(betterRcon(dispatcher, WITH_RETURN, false))
 				.then(betterRcon(dispatcher, WITH_RETURN_AND_JSON, true))
 				.then(RunOnCommand.build())

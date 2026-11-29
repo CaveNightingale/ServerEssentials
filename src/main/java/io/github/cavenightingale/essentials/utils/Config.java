@@ -12,6 +12,7 @@ import java.io.Writer;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -98,4 +99,10 @@ public class Config {
 	public Map<String, BetterRconPear> adjacentServers = Map.of();
 
 	public int runOnPermissionLevel = 2;
+
+	public List<QuickMenuEntry> quickMenu;
+
+	public List<QuickMenuEntry> quickMenuWithTpask;
+
+	public record QuickMenuEntry(String label, String command) {}
 }

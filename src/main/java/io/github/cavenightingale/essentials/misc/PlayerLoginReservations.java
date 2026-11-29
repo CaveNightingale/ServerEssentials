@@ -7,12 +7,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 
 public final class PlayerLoginReservations {
-	public static final Component INVENTORY_IN_USE = Component.literal("Your inventory is open on another server. Close it before joining.");
-
 	private static final Map<MinecraftServer, PlayerLoginReservations> SERVERS = new WeakHashMap<>();
 
 	private final Map<UUID, Integer> joining = new HashMap<>();
@@ -24,12 +21,8 @@ public final class PlayerLoginReservations {
 		return SERVERS.computeIfAbsent(server, ignored -> new PlayerLoginReservations());
 	}
 
-	public synchronized boolean tryJoin(UUID player) {
-		if (this.openInventories.contains(player)) {
-			return false;
-		}
+	public synchronized void beginJoin(UUID player) {
 		this.joining.merge(player, 1, Integer::sum);
-		return true;
 	}
 
 	public synchronized void endJoin(UUID player) {

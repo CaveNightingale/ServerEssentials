@@ -16,8 +16,8 @@
 * /setwarp 设置传送点
 * /delwarp 删除传送点
 ### essperm系列命令
-* /essperm command 为一个命令指派一个权限节点（下级命令需有上级命令权限才能使用）
-* /essperm usermod 修改一个管理员的信息（管理级别、是否无视玩家人数上限）
+* /serveressentials essperm command 为一个命令指派一个权限节点（下级命令需有上级命令权限才能使用）
+* /serveressentials essperm usermod 修改一个管理员的信息（管理级别、是否无视玩家人数上限）
 ### 杂项命令
 * /hat 互换手中物品与头盔物品栏
 * /fly 开启飞行模式（仅生存与冒险模式）
@@ -26,11 +26,32 @@
 * /sit 坐地上
 * /fwhitelist 管理基岩版玩家的原版白名单（需配置并启用）（Floodgate 与 LuckPerms 冲突，因此需要这个命令来 polyfill Floodgate 的白名单功能）
 ### serveressentials系列命令
+* `/serveressentials gui` 打开原版菜单，按玩家当前权限显示私有和公共地点、玩家传送和常用功能。上次死亡地点保存后会出现在私有地点列表中。有待处理的传送请求时，主菜单和玩家传送页都会把有权使用的接受、拒绝按钮排在最前面。
+* 子页页脚的返回按钮和 Esc 都会回到上一级。在首页按 Esc 关闭菜单。
+* 数据包可用 `/dialog show <玩家> serveressentials:gui_main` 按该玩家的当前权限打开首页。菜单文案可以在 `config/Essentials/translation.json` 的 `gui*` 字段中修改。
+* 原版快捷操作键默认是 G。静态首页按配置显示按钮，执行按钮命令时使用玩家的实时权限。有待处理的传送请求时，快捷操作切换到 `serveressentials:gui_main_with_tpask`。若有多个快捷操作，先从原版列表中选择 ServerEssentials。
+* 手册入口需要 `config/Essentials/manpages/_index.txt`。`/man [entry]` 将手册显示在聊天栏，`/serveressentials gui man [entry]` 将手册显示在菜单中。
+* 手册内可用 `\see(example.page){查看条目}` 链接其他条目，点击后会在当前界面打开。`\url(https://example.com){查看网页}` 创建网页链接。
 * /serveressentials reload 重新加载配置文件（命令权限除外）
 * /serveressentials update 将配置文件更新到最新版本的格式
 * `/serveressentials run-on <server_name> "command" [store result|success ...] [then <command>]` 异步执行邻接服务器上的命令。受理时立即返回 1，服务器未配置或命令未获允许时返回 0。对端返回后在本服写入可选的存储目标，再以原命令来源执行可选的 `then` 命令。
 
 邻接服务器在 `config/Essentials/config.json` 中配置。
+
+同一文件中的 `quickMenu` 和 `quickMenuWithTpask` 分别配置两份 G 键首页。每项包含 `label` 和 `command`，按钮按数组顺序显示。省略 `quickMenu` 使用默认首页，省略 `quickMenuWithTpask` 会在普通首页前加入接受和拒绝请求。设为 `[]` 可以使用空首页。配置在服务端重启后生效。
+
+```json
+{
+  "quickMenu": [
+    {"label": "地点", "command": "/serveressentials gui open locations"}
+  ],
+  "quickMenuWithTpask": [
+    {"label": "接受传送请求", "command": "/tpaccept"},
+    {"label": "拒绝传送请求", "command": "/tpdeny"},
+    {"label": "地点", "command": "/serveressentials gui open locations"}
+  ]
+}
+```
 
 ```json
 {
@@ -58,7 +79,9 @@ BetterRcon 客户端可用 `/serveressentials better-rcon-with-return-and-json t
 
 ### 跨服背包
 
-玩家可用 `/serverinventory <server>` 打开自己在邻接服务器上的背包，`/serverinv` 是它的别名。前四行显示 36 格主背包，最后一行显示盔甲、副手和提示。两服按玩家 UUID 对应。对端玩家需已有存档且处于离线状态。背包被远程打开期间，目标服会拒绝该玩家登录，直到跨服背包连接关闭。
+玩家可用 `/serverinventory <server>` 打开自己在邻接服务器上的背包，`/serverinv` 是它的别名。前四行显示 36 格主背包，最后一行显示盔甲、副手和提示。两服按玩家 UUID 对应。对端玩家需已有存档且处于离线状态。背包被远程打开时，目标服会让玩家留在登录阶段等待，背包连接关闭后自动继续登录。
+
+有权限且至少有一个邻接服务器启用跨服背包时，主菜单会显示「跨服背包」。一个服务器直接打开背包，多个服务器先选择目标。
 
 在对应的 `adjacentServers` 项中加入 `inventory`，两服之间通过 BetterRcon 的私有包传送物品。
 
@@ -99,3 +122,8 @@ BetterRcon 客户端可用 `/serveressentials better-rcon-with-return-and-json t
 * 右键可坐下的方块（例如半砖、楼梯可坐下）
 * 使用/sit坐地上
 * 需要config/Essentials/config中开启
+
+## AI 生成内容声明
+本程序的以下部分由 AI 生成：
+- 跨服背包： GPT-6.2 Sol https://chatgpt.com。
+- 对话框界面： GPT-6.2 Sol https://chatgpt.com。

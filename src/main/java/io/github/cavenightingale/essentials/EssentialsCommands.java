@@ -16,7 +16,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 
 import static io.github.cavenightingale.essentials.Essentials.LOGGER;
-import io.github.cavenightingale.essentials.commands.EssPermCommand;
 import io.github.cavenightingale.essentials.commands.FWhitelistCommand;
 import io.github.cavenightingale.essentials.commands.HomeCommand;
 import io.github.cavenightingale.essentials.commands.ManCommand;
@@ -38,7 +37,6 @@ public class EssentialsCommands {
 		HomeCommand.register(dispatcher);
 		TpaCommand.register(dispatcher);
 		MiscCommand.register(dispatcher);
-		EssPermCommand.register(dispatcher);
 		if (fwhitelistEnabled) {
 			FWhitelistCommand.register(dispatcher);
 		}

@@ -12,11 +12,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.mojang.authlib.GameProfile;
 
 import io.github.cavenightingale.essentials.commands.HomeCommand;
+import io.github.cavenightingale.essentials.gui.PlayerMenu;
 import io.github.cavenightingale.essentials.inventory.ServerInventories;
 import io.github.cavenightingale.essentials.misc.SeatEntity;
 import io.github.cavenightingale.essentials.misc.Skull;
 import io.github.cavenightingale.essentials.utils.Config;
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
+import net.minecraft.core.Holder;
+import net.minecraft.server.dialog.Dialog;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.damagesource.DamageSource;
@@ -31,12 +35,35 @@ public abstract class ServerPlayerEntityMixin extends Player {
 		super(world, profile);
 	}
 
+	@Inject(method = "openDialog", at = @At("HEAD"), cancellable = true)
+	private void serveressentials$openRegisteredMenu(Holder<Dialog> dialog, CallbackInfo ci) {
+		if (PlayerMenu.openRegistered((ServerPlayer) (Object) this, dialog)) {
+			ci.cancel();
+		}
+	}
+
 	@Redirect(method = "startRiding", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;teleport(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V"))
 	private void serveressentials$skipSeatTeleport(ServerGamePacketListenerImpl connection, PositionMoveRotation pos, Set<Relative> relatives) {
 		if (getVehicle() instanceof SeatEntity) {
 			return;
 		}
 		connection.teleport(pos, relatives);
+	}
+
+	@Override
+	protected void actuallyHurt(ServerLevel level, DamageSource source, float damage) {
+		if (!(getVehicle() instanceof SeatEntity)) {
+			super.actuallyHurt(level, source, damage);
+			return;
+		}
+
+		float health = getHealth();
+		float absorption = getAbsorptionAmount();
+		super.actuallyHurt(level, source, damage);
+		// Release the seat before hurtServer applies vanilla knockback.
+		if (getHealth() < health || getAbsorptionAmount() < absorption) {
+			stopRiding();
+		}
 	}
 
 	@Inject(method = "setRespawnPosition", at = @At("HEAD"))

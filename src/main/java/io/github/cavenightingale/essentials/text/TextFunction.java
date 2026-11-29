@@ -1,4 +1,4 @@
-package io.github.cavenightingale.essentials.utils.text;
+package io.github.cavenightingale.essentials.text;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;

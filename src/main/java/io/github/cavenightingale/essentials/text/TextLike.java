@@ -1,4 +1,4 @@
-package io.github.cavenightingale.essentials.utils.text;
+package io.github.cavenightingale.essentials.text;
 
 import java.util.ArrayList;
 import java.util.List;

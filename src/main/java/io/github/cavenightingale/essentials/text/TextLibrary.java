@@ -1,5 +1,6 @@
-package io.github.cavenightingale.essentials.utils.text;
+package io.github.cavenightingale.essentials.text;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import java.net.URI;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -95,5 +96,37 @@ public class TextLibrary {
 		runtime.putVar("page", TextLike.string("\f"));
 		runtime.putVar("i", TextLike.string("\n"));
 		runtime.putVar("p", TextLike.string("\f"));
+	}
+
+	public static void openLinks(TextRuntime runtime) {
+		openLinks(runtime, "/man");
+	}
+
+	public static void openLinks(TextRuntime runtime, String pageCommand) {
+		runtime.put("see", (env, cb, args) -> {
+			if (args.length != 1) {
+				throw new TextRuntime.TextRuntimeException("Expected one argument for \\see(entry){}");
+			}
+			String entry = env.invoke(args[0]).toString().trim();
+			String command = entry.isEmpty() ? pageCommand : pageCommand + " " + StringArgumentType.escapeIfRequired(entry);
+			return env.invoke(cb).apply(text -> text.withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand(command))));
+		});
+		runtime.put("url", TextLibrary::openWebLink);
+	}
+
+	private static TextLike openWebLink(TextRuntime env, TextFunction content, TextFunction[] args) throws TextRuntime.TextRuntimeException {
+		if (args.length != 1) {
+			throw new TextRuntime.TextRuntimeException("Expected one argument for \\url(https://...){}");
+		}
+		URI uri;
+		try {
+			uri = URI.create(env.invoke(args[0]).toString().trim());
+		} catch (IllegalArgumentException ex) {
+			throw new TextRuntime.TextRuntimeException("Invalid URL for \\url");
+		}
+		if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) || uri.getRawAuthority() == null) {
+			throw new TextRuntime.TextRuntimeException("Expected an HTTP or HTTPS URL for \\url");
+		}
+		return env.invoke(content).apply(text -> text.withStyle(style -> style.withClickEvent(new ClickEvent.OpenUrl(uri))));
 	}
 }

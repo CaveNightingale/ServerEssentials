@@ -1,10 +1,10 @@
-package io.github.cavenightingale.essentials.utils.text;
+package io.github.cavenightingale.essentials.text;
 
 import java.util.HashMap;
 
 import org.jetbrains.annotations.Nullable;
 
-import io.github.cavenightingale.essentials.utils.text.TextCompiler.FunctionContext;
+import io.github.cavenightingale.essentials.text.TextCompiler.FunctionContext;
 
 public class TextRuntime {
 	public static class TextRuntimeException extends Exception {
@@ -23,7 +23,7 @@ public class TextRuntime {
 	final TextRuntime parent;
 	public static final int MAX_DEPTH = 128;
 
-	TextRuntime(TextRuntime parent) throws TextRuntime.TextRuntimeException {
+	public TextRuntime(TextRuntime parent) throws TextRuntime.TextRuntimeException {
 		this.parent = parent;
 		depth = parent.depth + 1;
 		if (depth > MAX_DEPTH) {

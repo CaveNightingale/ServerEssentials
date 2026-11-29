@@ -28,6 +28,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ServerConfigurationPacketListenerMixin extends ServerCommonPacketListenerImpl {
 	@Shadow @Final private GameProfile gameProfile;
 	@Unique private boolean serveressentials$reserved;
+	@Unique private boolean serveressentials$waitingForInventory;
 
 	private ServerConfigurationPacketListenerMixin(MinecraftServer server, Connection connection, CommonListenerCookie cookie) {
 		super(server, connection, cookie);
@@ -37,11 +38,13 @@ public abstract class ServerConfigurationPacketListenerMixin extends ServerCommo
 			target = "Lnet/minecraft/server/network/ConfigurationTask;start(Ljava/util/function/Consumer;)V"))
 	private synchronized void serveressentials$startTask(ConfigurationTask task, Consumer<Packet<?>> packets, Operation<Void> original) {
 		if (task instanceof PrepareSpawnTask && !this.serveressentials$reserved) {
-			if (!PlayerLoginReservations.forServer(this.server).tryJoin(this.gameProfile.id())) {
-				this.disconnect(PlayerLoginReservations.INVENTORY_IN_USE);
+			PlayerLoginReservations reservations = PlayerLoginReservations.forServer(this.server);
+			reservations.beginJoin(this.gameProfile.id());
+			this.serveressentials$reserved = true;
+			if (reservations.isInventoryOpen(this.gameProfile.id())) {
+				this.serveressentials$waitingForInventory = true;
 				return;
 			}
-			this.serveressentials$reserved = true;
 		}
 		try {
 			original.call(task, packets);
@@ -49,6 +52,19 @@ public abstract class ServerConfigurationPacketListenerMixin extends ServerCommo
 			this.serveressentials$release();
 			throw e;
 		}
+	}
+
+	@WrapOperation(method = "tick", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/server/network/ConfigurationTask;tick()Z"))
+	private synchronized boolean serveressentials$tickTask(ConfigurationTask task, Operation<Boolean> original) {
+		if (this.serveressentials$waitingForInventory) {
+			if (!this.connection.isConnected() || PlayerLoginReservations.forServer(this.server).isInventoryOpen(this.gameProfile.id())) {
+				return false;
+			}
+			this.serveressentials$waitingForInventory = false;
+			task.start(this::send);
+		}
+		return original.call(task);
 	}
 
 	@WrapOperation(method = "handleConfigurationFinished", at = @At(value = "INVOKE",
@@ -69,6 +85,7 @@ public abstract class ServerConfigurationPacketListenerMixin extends ServerCommo
 
 	@Unique
 	private synchronized void serveressentials$release() {
+		this.serveressentials$waitingForInventory = false;
 		if (this.serveressentials$reserved) {
 			PlayerLoginReservations.forServer(this.server).endJoin(this.gameProfile.id());
 			this.serveressentials$reserved = false;

@@ -4,80 +4,121 @@ import static io.github.cavenightingale.essentials.Essentials.LOGGER;
 import static io.github.cavenightingale.essentials.utils.CommandPredicates.opLevel;
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
 
-import java.io.*;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.regex.Pattern;
+
+import io.github.cavenightingale.essentials.text.TextCompiler;
+import io.github.cavenightingale.essentials.text.TextLibrary;
+import io.github.cavenightingale.essentials.text.TextLike;
+import io.github.cavenightingale.essentials.text.TextRuntime;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
-import io.github.cavenightingale.essentials.utils.text.*;
+import io.github.cavenightingale.essentials.gui.ManualMenu;
+import io.github.cavenightingale.essentials.gui.PlayerMenu;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
 public class ManCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-		dispatcher.register(Commands.literal("man").executes(s -> execMan(null, s.getSource(), "_index"))
-				.then(Commands.argument("entry", StringArgumentType.string()).suggests(ManCommand::suggestManPage).executes(s -> execMan(StringArgumentType.getString(s, "entry"), s.getSource(), "_index"))));
+		dispatcher.register(Commands.literal("man")
+				.executes(ctx -> execMan(null, ctx.getSource(), null))
+				.then(entryArgument().executes(ctx -> execMan(StringArgumentType.getString(ctx, "entry"), ctx.getSource(), null))));
 		dispatcher.register(Commands.literal("manview").requires(opLevel(2))
 				.then(Commands.argument("text", StringArgumentType.greedyString()).executes(s -> execManView(StringArgumentType.getString(s, "text"), s.getSource()))));
 	}
 
-	final static Pattern ENTRY_REGEX = Pattern.compile("^[a-z|0-9|\\\\.]*$");
+	public static RequiredArgumentBuilder<CommandSourceStack, String> entryArgument() {
+		return Commands.argument("entry", StringArgumentType.string()).suggests(ManCommand::suggestManPage);
+	}
 
-	private static int execMan(@Nullable String entry, @NotNull CommandSourceStack src, String index) {
-		CompletableFuture.runAsync(() -> {
-			String actualEntry = entry;
-			String actualIndex = index;
-			if(actualEntry == null) {
-				actualEntry = "";
-			}
-			if(!ENTRY_REGEX.matcher(actualEntry).matches() || actualEntry.startsWith(".")) {
-				src.sendFailure(formats.manIllegalPath.format());
-			} else {
-				actualEntry = "/" + actualEntry.replace('.', '/');
-				while(true) {
-					Path path = Path.of("config/Essentials/manpages", actualEntry, actualIndex + ".txt");
-					if(path.toFile().isFile()) {
-						try(InputStream stream = new BufferedInputStream(new FileInputStream(path.toFile()))) {
-							String shownEntry = actualEntry.substring(1).replace('/', '.');
-							Entity sourceEntity = src.getEntity();
-							TextRuntime env = new TextRuntime().applyModifier(TextLibrary::openStyles, TextLibrary::openPages, child -> {
-								child.putVar("wantedEntry", TextLike.string(entry));
-								child.putVar("shownEntry", TextLike.string(shownEntry));
-								child.putVar("sourceEntity", sourceEntity != null ? TextLike.entity(sourceEntity) : TextLike.string("anonymous"));
-							});
-							List<Component> lines = TextCompiler.compile(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).execute(env, null).toLines();
-							for(Component line : lines) {
-								src.sendSuccess(() -> line, false);
-							}
-						} catch(IOException | TextRuntime.TextRuntimeException | TextCompiler.TextSyntaxException ex) {
-							src.sendFailure(formats.manFailed.format());
-							LOGGER.info("failed to load page " + actualEntry, ex);
-						}
+	private static final Path MANPAGES = Path.of("config/Essentials/manpages");
+	private static final Pattern ENTRY_REGEX = Pattern.compile("[a-z0-9|.]*");
+
+	private record ManualPage(String entry, List<Component> lines) {}
+
+	public static boolean hasHomePage() {
+		return Files.isRegularFile(MANPAGES.resolve("_index.txt"));
+	}
+
+	public static int openInMenu(@Nullable String entry, CommandSourceStack source, PlayerMenu menu) {
+		return execMan(entry, source, menu);
+	}
+
+	private static int execMan(@Nullable String entry, @NotNull CommandSourceStack src, @Nullable PlayerMenu menu) {
+		String wantedEntry = entry == null ? "" : entry;
+		if (!ENTRY_REGEX.matcher(wantedEntry).matches() || wantedEntry.startsWith(".")) {
+			src.sendFailure(formats.manIllegalPath.format());
+			return 1;
+		}
+
+		long request = menu == null ? 0 : menu.beginManualRequest();
+		Entity sourceEntity = src.getEntity();
+		TextLike reader = sourceEntity == null ? TextLike.string("anonymous") : TextLike.entity(sourceEntity);
+		String pageCommand = menu == null ? "/man" : GuiCommand.MANUAL_COMMAND;
+		CompletableFuture.supplyAsync(() -> readPage(wantedEntry, reader, pageCommand)).whenComplete((page, error) ->
+				src.getServer().execute(() -> {
+					if (menu != null && !menu.canShowManual(request, entry != null)) {
 						return;
+					}
+					if (error != null) {
+						pageFailed(src, wantedEntry, error);
+					} else if (page == null) {
+						src.sendFailure(formats.manNotFound.format());
+					} else if (menu != null) {
+						ManualMenu.show(menu, page.entry(), page.lines());
 					} else {
-						Path parent = Path.of(actualEntry).getParent();
-						if(parent == null) {
-							src.sendFailure(formats.manNotFound.format());
-							return;
-						} else {
-							actualEntry = parent.toString();
-							actualIndex = "_notfound";
+						for (Component line : page.lines()) {
+							src.sendSuccess(() -> line, false);
 						}
 					}
+				}));
+		return 1;
+	}
+
+	private static @Nullable ManualPage readPage(String entry, TextLike reader, String pageCommand) {
+		Path directory = MANPAGES.resolve(entry.replace('.', '/'));
+		String file = "_index.txt";
+		while (directory.startsWith(MANPAGES)) {
+			Path path = directory.resolve(file);
+			if (Files.isRegularFile(path)) {
+				try {
+					String shown = MANPAGES.relativize(directory).toString().replace(directory.getFileSystem().getSeparator(), ".");
+					TextRuntime env = new TextRuntime().applyModifier(TextLibrary::openStyles, TextLibrary::openPages, child -> {
+						TextLibrary.openLinks(child, pageCommand);
+						child.putVar("wantedEntry", TextLike.string(entry));
+						child.putVar("shownEntry", TextLike.string(shown));
+						child.putVar("sourceEntity", reader);
+					});
+					String content = Files.readString(path, StandardCharsets.UTF_8);
+					List<Component> lines = TextCompiler.compile(content).execute(env, null).toLines();
+					return new ManualPage(shown, lines);
+				} catch (IOException | TextRuntime.TextRuntimeException | TextCompiler.TextSyntaxException e) {
+					throw new CompletionException(e);
 				}
 			}
-		});
-		return 1;
+			directory = directory.getParent();
+			file = "_notfound.txt";
+		}
+		return null;
+	}
+
+	private static void pageFailed(CommandSourceStack src, String entry, Throwable cause) {
+		src.sendFailure(formats.manFailed.format());
+		LOGGER.info("failed to load page " + entry, cause);
 	}
 
 	private static CompletableFuture<Suggestions> suggestManPage(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
@@ -86,7 +127,7 @@ public class ManCommand {
 
 	private static int execManView(String text, CommandSourceStack src) {
 		try {
-			TextRuntime env = new TextRuntime().applyModifier(TextLibrary::openStyles, TextLibrary::openPages);
+			TextRuntime env = new TextRuntime().applyModifier(TextLibrary::openStyles, TextLibrary::openPages, TextLibrary::openLinks);
 			List<Component> lines = TextCompiler.compile(text).execute(env, null).toLines();
 			for(Component line : lines) {
 				src.sendSuccess(() -> line, false);

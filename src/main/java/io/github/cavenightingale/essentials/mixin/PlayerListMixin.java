@@ -3,7 +3,6 @@ package io.github.cavenightingale.essentials.mixin;
 import java.net.SocketAddress;
 
 import io.github.cavenightingale.essentials.inventory.ServerInventories;
-import io.github.cavenightingale.essentials.misc.PlayerLoginReservations;
 import io.github.cavenightingale.essentials.utils.BedrockProfileCache;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,14 +24,11 @@ public class PlayerListMixin {
 		}
 	}
 
-	@Inject(method = "canPlayerLogin", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "canPlayerLogin", at = @At("HEAD"))
 	public void cacheBedrockProfile(SocketAddress address, NameAndId profile, CallbackInfoReturnable<Component> cir) {
 		// Record the resolved login identity before whitelist or ban checks can reject it.
 		if (profile.id().getMostSignificantBits() == 0) {
 			BedrockProfileCache.cache.remember(profile.id(), profile.name());
-		}
-		if (PlayerLoginReservations.forServer(((PlayerList) (Object) this).getServer()).isInventoryOpen(profile.id())) {
-			cir.setReturnValue(PlayerLoginReservations.INVENTORY_IN_USE);
 		}
 	}
 }

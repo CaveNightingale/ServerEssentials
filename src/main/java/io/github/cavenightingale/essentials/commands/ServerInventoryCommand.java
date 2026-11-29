@@ -13,9 +13,8 @@ public final class ServerInventoryCommand {
 		LiteralCommandNode<CommandSourceStack> command = dispatcher.register(Commands.literal("serverinventory")
 				.then(Commands.argument("server", StringArgumentType.string())
 						.suggests((context, builder) -> SharedSuggestionProvider.suggest(
-								ServerInventories.peers().entrySet().stream()
-										.filter(entry -> entry.getValue() != null && entry.getValue().inventory() != null)
-										.map(entry -> StringArgumentType.escapeIfRequired(entry.getKey())), builder))
+								ServerInventories.inventoryPeers().stream()
+										.map(StringArgumentType::escapeIfRequired), builder))
 						.executes(context -> {
 							ServerInventories inventories = ServerInventories.get(context.getSource().getServer());
 							return inventories == null ? 0 : inventories.open(context.getSource().getPlayerOrException(),

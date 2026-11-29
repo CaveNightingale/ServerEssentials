@@ -1,7 +1,10 @@
 package io.github.cavenightingale.essentials.commands;
 
 import java.util.LinkedList;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import io.github.cavenightingale.essentials.gui.QuickMenu;
 
 import com.mojang.brigadier.CommandDispatcher;
 
@@ -17,8 +20,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 public class TpaCommand {
-	private record TpaRequest(UUID from, UUID to, long time, boolean reverse) {
-		public void accept(MinecraftServer server) {
+	public static final long REQUEST_TIMEOUT_MS = 120_000;
+
+	public record TpaRequest(UUID from, UUID to, long time, boolean reverse) {
+		private void accept(MinecraftServer server) {
 			ServerPlayer from1 = server.getPlayerList().getPlayer(from);
 			ServerPlayer to1 = server.getPlayerList().getPlayer(to);
 			if(from1 != null && to1 != null) {
@@ -28,32 +33,32 @@ public class TpaCommand {
 					to1 = tmp;
 				}
 				if(from1.level() instanceof ServerLevel dest) {
-					from1.teleportTo(dest, to1.getX(), to1.getY(), to1.getZ(), java.util.Set.of(), to1.getYRot(), to1.getXRot(), true);
+					from1.teleportTo(dest, to1.getX(), to1.getY(), to1.getZ(), Set.of(), to1.getYRot(), to1.getXRot(), true);
 				}
 				from1.sendSystemMessage(formats.tpaAccepted.format().withStyle(ChatFormatting.GREEN), false);
 				to1.sendSystemMessage(formats.tpaAccepted.format().withStyle(ChatFormatting.GREEN), false);
 			}
-			requests.remove(this);
+			finishRequest(server, this);
 		}
 
-		public void deny(MinecraftServer server) {
+		private void deny(MinecraftServer server) {
 			ServerPlayer from1 = server.getPlayerList().getPlayer(from);
 			ServerPlayer to1 = server.getPlayerList().getPlayer(to);
 			if(from1 != null && to1 != null) {
 				from1.sendSystemMessage(formats.tpaDenied.format().withStyle(ChatFormatting.RED), false);
 				to1.sendSystemMessage(formats.tpaDenied.format().withStyle(ChatFormatting.RED), false);
 			}
-			requests.remove(this);
+			finishRequest(server, this);
 		}
 
-		public void cancel(MinecraftServer server) {
+		private void cancel(MinecraftServer server) {
 			ServerPlayer from1 = server.getPlayerList().getPlayer(from);
 			ServerPlayer to1 = server.getPlayerList().getPlayer(to);
 			if(from1 != null && to1 != null) {
 				from1.sendSystemMessage(formats.tpaCancelled.format().withStyle(ChatFormatting.BLUE), false);
 				to1.sendSystemMessage(formats.tpaCancelled.format().withStyle(ChatFormatting.BLUE), false);
 			}
-			requests.remove(this);
+			finishRequest(server, this);
 		}
 	}
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -77,8 +82,29 @@ public class TpaCommand {
 
 	private static final LinkedList<TpaRequest> requests = new LinkedList<>();
 
+	public static boolean hasIncoming(UUID playerId) {
+		return requests.stream().anyMatch(request -> request.to().equals(playerId));
+	}
+
+	private static void finishRequest(MinecraftServer server, TpaRequest request) {
+		if (requests.remove(request) && !hasIncoming(request.to())) {
+			ServerPlayer target = server.getPlayerList().getPlayer(request.to());
+			if (target != null) {
+				QuickMenu.refresh(target);
+			}
+		}
+	}
+
+	public static List<TpaRequest> incoming(ServerPlayer player) {
+		return requests.stream().filter(request -> request.to().equals(player.getUUID())).toList();
+	}
+
+	public static List<TpaRequest> outgoing(ServerPlayer player) {
+		return requests.stream().filter(request -> request.from().equals(player.getUUID())).toList();
+	}
+
 	public static void tick(MinecraftServer server) {
-		while(!requests.isEmpty() && requests.peek().time < System.currentTimeMillis() - 1000 * 120) {
+		while(!requests.isEmpty() && requests.peek().time < System.currentTimeMillis() - REQUEST_TIMEOUT_MS) {
 			requests.peek().deny(server);
 		}
 	}
@@ -88,7 +114,11 @@ public class TpaCommand {
 		to.sendSystemMessage((reserve ? formats.tpaToMsgReverse : formats.tpaToMsg).format(from.getGameProfile().name()).withStyle(ChatFormatting.GREEN, ChatFormatting.ITALIC), false);
 		to.sendSystemMessage(formats.tpaSuggestAccept.format().withStyle(ChatFormatting.DARK_GREEN, ChatFormatting.ITALIC).withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/tpaccept"))), false);
 		to.sendSystemMessage(formats.tpaSuggestDeny.format().withStyle(ChatFormatting.DARK_GREEN, ChatFormatting.ITALIC).withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/tpdeny"))), false);
+		boolean firstRequest = !hasIncoming(to.getUUID());
 		requests.add(new TpaRequest(from.getUUID(), to.getUUID(), System.currentTimeMillis(), reserve));
+		if (firstRequest) {
+			QuickMenu.refresh(to);
+		}
 		return 1;
 	}
 }

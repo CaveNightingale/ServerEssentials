@@ -35,7 +35,7 @@ public class HomeCommand {
 
 		dispatcher.register(Commands.literal("sethome").requires(opLevel(1))
 				.then(Commands.argument("name", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), null))
-						.then(Commands.argument("description", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), StringArgumentType.getString(ctx, "desc"))))));
+						.then(Commands.argument("description", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), StringArgumentType.getString(ctx, "description"))))));
 
 		dispatcher.register(Commands.literal("delhome").requires(opLevel(1)).then(Commands.argument("name", StringArgumentType.string()).executes(ctx -> delHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource()))));
 	}

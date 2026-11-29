@@ -1,4 +1,4 @@
-package io.github.cavenightingale.essentials.utils.text;
+package io.github.cavenightingale.essentials.text;
 
 import java.util.ArrayList;
 
@@ -29,13 +29,11 @@ public class TextCompiler {
 		}
 	}
 
-	static class TextFunctionReference {
-		@Nullable
-		String name;
-		@Nullable
-		TextFunction function;
+	private static class TextFunctionReference {
+		private @Nullable String name;
+		private @Nullable TextFunction function;
 
-		TextFunction get(TextRuntime env) throws TextRuntime.TextRuntimeException {
+		private TextFunction get(TextRuntime env) throws TextRuntime.TextRuntimeException {
 			if (function != null)
 				return function;
 			TextFunction func = env.get(name);
@@ -45,16 +43,16 @@ public class TextCompiler {
 				throw new TextRuntime.TextRuntimeException("cannot find function " + name);
 		}
 
-		TextFunctionReference(@NotNull String name) {
+		private TextFunctionReference(@NotNull String name) {
 			this.name = name;
 		}
 
-		TextFunctionReference(@NotNull TextFunction func) {
+		private TextFunctionReference(@NotNull TextFunction func) {
 			this.function = func;
 		}
 	}
 
-	record FunctionContext(TextFunctionReference func, @Nullable TextFunction callback,
+	public record FunctionContext(TextFunctionReference func, @Nullable TextFunction callback,
 			TextFunction... args) {
 		TextLike invoke(TextRuntime env) throws TextRuntime.TextRuntimeException {
 			return func.get(env).execute(new TextRuntime(env), callback, args);

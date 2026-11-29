@@ -81,6 +81,14 @@ public final class ServerInventories {
 		return peers == null ? Map.of() : peers;
 	}
 
+	public static List<String> inventoryPeers() {
+		return peers().entrySet().stream()
+				.filter(entry -> entry.getValue() != null && entry.getValue().inventory() != null)
+				.map(Map.Entry::getKey)
+				.sorted()
+				.toList();
+	}
+
 	public int open(ServerPlayer player, String name) throws CommandSyntaxException {
 		BetterRconPear peer = peers().get(name);
 		if (peer == null || peer.inventory() == null) {
