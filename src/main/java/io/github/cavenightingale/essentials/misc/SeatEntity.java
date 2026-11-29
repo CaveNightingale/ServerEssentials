@@ -3,6 +3,7 @@ package io.github.cavenightingale.essentials.misc;
 import java.util.HashMap;
 import java.util.List;
 
+import io.github.cavenightingale.essentials.compat.MinecraftCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +34,7 @@ public class SeatEntity extends ArmorStand {
 		seatState = world.getBlockState(seatPos);
 		setNoGravity(true);
 		setInvisible(true);
-		setInvulnerable(true);
+		MinecraftCompat.makeInvulnerable(this);
 	}
 
 	public static boolean isSeat(BlockState state) {
@@ -56,7 +57,7 @@ public class SeatEntity extends ArmorStand {
 			List.copyOf(prev.getPassengers()).forEach(Entity::stopRiding);
 			prev.discardSeat();
 		}
-		SeatEntity entity = new SeatEntity(EntityType.ARMOR_STAND, player.level(), pos);
+		SeatEntity entity = new SeatEntity(MinecraftCompat.armorStandType(), player.level(), pos);
 		Vec3 pos1 = Vec3.atCenterOf(pos);
 		entity.snapTo(pos1.x(), pos1.y() - 2.2 - offset, pos1.z());
 		player.level().addFreshEntity(entity);

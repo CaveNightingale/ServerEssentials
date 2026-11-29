@@ -58,7 +58,4 @@ public final class BetterRconProtocol {
 		buffer.putShort((short) 0);
 		return buffer.array();
 	}
-
-	private BetterRconProtocol() {
-	}
 }

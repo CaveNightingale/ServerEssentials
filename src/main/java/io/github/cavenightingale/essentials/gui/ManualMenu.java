@@ -11,8 +11,6 @@ import java.util.List;
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
 
 public final class ManualMenu {
-	private ManualMenu() {}
-
 	public static void open(PlayerMenu menu) {
 		if (menu.canReadManual(false) && ManCommand.hasHomePage()) {
 			menu.execute(GuiCommand.MANUAL_COMMAND);

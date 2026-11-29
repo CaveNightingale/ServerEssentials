@@ -35,7 +35,7 @@ public class BedrockProfileCache {
 		pendingSave = CompletableFuture.runAsync(() -> saveSnapshot(snapshot), SAVE_EXECUTOR);
 	}
 
-	private void saveSnapshot(Map<UUID, String> snapshot) {
+	protected void saveSnapshot(Map<UUID, String> snapshot) {
 		Config.save(new Snapshot(snapshot), "bedrock-profiles");
 	}
 

@@ -1,6 +1,7 @@
 package io.github.cavenightingale.essentials.gui;
 
 import io.github.cavenightingale.essentials.commands.TpaCommand;
+import io.github.cavenightingale.essentials.compat.MinecraftCompat;
 import io.github.cavenightingale.essentials.utils.Config;
 import io.github.cavenightingale.essentials.utils.Config.QuickMenuEntry;
 import io.netty.buffer.Unpooled;
@@ -20,7 +21,6 @@ import net.minecraft.server.dialog.Dialog;
 import net.minecraft.server.dialog.DialogAction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DialogTags;
-import net.minecraft.tags.TagNetworkSerialization;
 
 import java.util.List;
 import java.util.Map;
@@ -30,7 +30,6 @@ import static io.github.cavenightingale.essentials.utils.ServerTranslation.forma
 public final class QuickMenu {
 	private static final ResourceKey<Dialog> MAIN = key("gui_main");
 	private static final ResourceKey<Dialog> WITH_TPASK = key("gui_main_with_tpask");
-	private QuickMenu() {}
 
 	public static void register() {
 		DynamicRegistrySetupCallback.EVENT.register(view -> view.getOptional(Registries.DIALOG).ifPresent(QuickMenu::registerDialogs));
@@ -95,7 +94,7 @@ public final class QuickMenu {
 				}
 				buffer.writeVarIntArray(entries.map(Holder::value).mapToInt(registry::getId).toArray());
 			}
-			player.connection.send(new ClientboundUpdateTagsPacket(Map.of(Registries.DIALOG, TagNetworkSerialization.NetworkPayload.read(buffer))));
+			player.connection.send(new ClientboundUpdateTagsPacket(Map.of(Registries.DIALOG, MinecraftCompat.readTagPayload(buffer))));
 		} finally {
 			buffer.release();
 		}

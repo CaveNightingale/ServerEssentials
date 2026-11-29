@@ -10,7 +10,11 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.arguments.item.ItemArgument;
 import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -19,13 +23,15 @@ import net.minecraft.world.item.component.ItemLore;
 public record InventoryAppearance(Component title, Map<Integer, ItemStack> decorations, ItemStack unknownItem) {
 	public static InventoryAppearance create(String server, InventoryRules settings, CommandBuildContext context) throws CommandSyntaxException {
 		ItemArgument argument = ItemArgument.item(context);
+		Item pane = BuiltInRegistries.ITEM.getValueOrThrow(
+				ResourceKey.create(Registries.ITEM, Identifier.withDefaultNamespace("black_stained_glass_pane")));
 		return new InventoryAppearance(
 				Component.literal(settings.title() == null ? "Inventory " + server : settings.title()),
 				Map.of(
-						0, item(argument, settings.left(), Items.BLACK_STAINED_GLASS_PANE, "Armor", List.of()),
-						5, item(argument, settings.middleLeft(), Items.BLACK_STAINED_GLASS_PANE, "Items allowed to take", settings.out()),
-						6, item(argument, settings.middleRight(), Items.BLACK_STAINED_GLASS_PANE, "Items allowed to put", settings.in()),
-						8, item(argument, settings.right(), Items.BLACK_STAINED_GLASS_PANE, "Offhand", List.of())),
+						0, item(argument, settings.left(), pane, "Armor", List.of()),
+						5, item(argument, settings.middleLeft(), pane, "Items allowed to take", settings.out()),
+						6, item(argument, settings.middleRight(), pane, "Items allowed to put", settings.in()),
+						8, item(argument, settings.right(), pane, "Offhand", List.of())),
 				item(argument, settings.unknownItem(), Items.BARRIER, "Unknown item from " + server,
 						List.of("This server does not recognize this item or its components.", "This slot is locked.")));
 	}

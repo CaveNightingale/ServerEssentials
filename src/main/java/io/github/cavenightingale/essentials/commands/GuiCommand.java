@@ -16,8 +16,6 @@ import net.minecraft.nbt.CompoundTag;
 public final class GuiCommand {
 	public static final String MANUAL_COMMAND = "/serveressentials gui man";
 
-	private GuiCommand() {}
-
 	public static LiteralArgumentBuilder<CommandSourceStack> build() {
 		LiteralArgumentBuilder<CommandSourceStack> open = Commands.literal("open");
 		for (Screen screen : Screen.values()) {

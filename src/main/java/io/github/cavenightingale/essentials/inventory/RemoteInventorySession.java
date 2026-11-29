@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.github.cavenightingale.essentials.compat.MinecraftCompat;
 import io.github.cavenightingale.essentials.rcon.BetterRconPear;
 import io.github.cavenightingale.essentials.rcon.InventoryRconConnection;
 import net.minecraft.commands.CommandBuildContext;
@@ -20,6 +21,7 @@ import net.minecraft.util.Util;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
 
@@ -56,7 +58,8 @@ public final class RemoteInventorySession {
 			ItemContainerContents container = stack.get(DataComponents.CONTAINER);
 			BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
 			return (container == null || container.nonEmptyItemCopyStream().allMatch(item -> this.matches(item, predicates)))
-					&& (bundle == null || bundle.itemCopyStream().allMatch(item -> this.matches(item, predicates)));
+					&& (bundle == null || bundle.items().stream().map(ItemStackTemplate::create)
+							.allMatch(item -> this.matches(item, predicates)));
 		}
 	}
 
@@ -354,7 +357,7 @@ public final class RemoteInventorySession {
 			ItemStack remaining = accepted && !completed.cursor() && !completed.withdrawal().isEmpty()
 					? InventoryData.insertFromBottomRight(items, returned) : InventoryData.insert(items, returned);
 			if (!remaining.isEmpty()) {
-				this.player.drop(remaining, false);
+				MinecraftCompat.drop(this.player, remaining);
 			}
 			this.player.getInventory().setChanged();
 		}

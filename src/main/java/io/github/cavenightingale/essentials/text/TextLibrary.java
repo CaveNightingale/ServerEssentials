@@ -35,8 +35,9 @@ public class TextLibrary {
 			return result;
 		});
 		// put all the formatting characters
-		for (ChatFormatting formatting : ChatFormatting.values()) {
-			runtime.put(String.valueOf(formatting.getChar()), (env, cb, args) -> env.invoke(cb).apply(t -> t.withStyle(formatting)));
+		for (char code : "0123456789abcdefklmnor".toCharArray()) {
+			ChatFormatting formatting = ChatFormatting.getByCode(code);
+			runtime.put(String.valueOf(code), (env, cb, args) -> env.invoke(cb).apply(t -> t.withStyle(formatting)));
 		}
 		// click events
 		for (ClickEvent.Action clickAction : ClickEvent.Action.values()) {

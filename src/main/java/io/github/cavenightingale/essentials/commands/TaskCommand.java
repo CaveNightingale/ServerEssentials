@@ -54,8 +54,6 @@ public final class TaskCommand {
 	private static final long DAY_MS = 86_400_000L;
 	private static final long LAST_DEADLINE = Instant.parse("+10000-01-01T00:00:00Z").toEpochMilli();
 
-	private TaskCommand() {}
-
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		var root = Commands.literal(COMMAND)
 				.executes(ctx -> execute(ctx, board -> overview(ctx.getSource(), board)))

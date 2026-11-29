@@ -78,7 +78,7 @@ class BedrockProfileCacheTest {
 		AtomicReference<Map<UUID, String>> firstSnapshot = new AtomicReference<>();
 		BedrockProfileCache cache = new BedrockProfileCache() {
 			@Override
-			void saveSnapshot(Map<UUID, String> snapshot) {
+			protected void saveSnapshot(Map<UUID, String> snapshot) {
 				writer.set(Thread.currentThread());
 				snapshots.add(snapshot);
 				firstSnapshot.compareAndSet(null, snapshot);
@@ -140,8 +140,12 @@ class BedrockProfileCacheTest {
 				assertEquals(expected, resolver.resolve(identifier, ".").get(5, TimeUnit.SECONDS));
 			}
 			assertEquals(0, requests.get());
+			var missingPrefix = assertThrows(ExecutionException.class,
+					() -> resolver.resolve("Unseen Player", ".").get(5, TimeUnit.SECONDS));
+			assertInstanceOf(BedrockProfileResolver.PlayerNotFoundException.class, missingPrefix.getCause());
+			assertEquals(0, requests.get());
 			assertEquals(new NameAndId(new UUID(0, 301), ".Unseen Player"),
-					resolver.resolve("Unseen Player", ".").get(5, TimeUnit.SECONDS));
+					resolver.resolve(".Unseen Player", ".").get(5, TimeUnit.SECONDS));
 			assertEquals(1, requests.get());
 			assertEquals("/xuid/Unseen%20Player", path.get());
 			assertEquals(new NameAndId(new UUID(0, 303), "unknown"),
@@ -167,7 +171,7 @@ class BedrockProfileCacheTest {
 					URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"));
 			assertEquals(uuid, resolver.resolve("OfflineApiPlayer", ".").get(5, TimeUnit.SECONDS).id());
 			var error = assertThrows(ExecutionException.class,
-					() -> resolver.resolve("NotCached", ".").get(5, TimeUnit.SECONDS));
+					() -> resolver.resolve(".NotCached", ".").get(5, TimeUnit.SECONDS));
 			assertInstanceOf(java.io.IOException.class, error.getCause());
 		} finally {
 			server.stop(0);

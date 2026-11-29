@@ -1,5 +1,12 @@
 # SeverEssentials
 该模组提供开Fabric服所需的常用功能，需要[luckperms](https://modrinth.com/mod/luckperms)作为前置
+
+## 构建
+
+使用 JDK 25 运行 `./gradlew build`，构建并测试 Minecraft 26.1、26.2 和 26.3。只构建一个版本时，运行例如 `./gradlew :26.3:build`。模组 JAR 位于 `versions/<Minecraft 版本>/build/libs/`，文件名包含目标 Minecraft 版本。GitHub Actions 会在推送和拉取请求时为每个版本上传单独的构建产物，也支持手动触发。
+
+三个子项目共用 `src/` 下的源码、资源和测试。各版本的 Fabric API 依赖和 Minecraft 兼容代码位于对应的 `versions/<Minecraft 版本>/` 子项目。
+
 ## 命令
 ### home系列命令
 * /home 返回设置出生点的位置（或参数所指定的传送点）
@@ -150,7 +157,9 @@ BetterRcon 客户端可用 `/serveressentials better-rcon-with-return-and-json t
 * 需要config/Essentials/config中开启
 
 ## AI 生成内容声明
-本程序的以下部分由 AI 生成：
+本程序的以下部分使用 AI 辅助生成：
 - 跨服背包： GPT-6.2 Sol https://chatgpt.com。
 - 对话框界面： GPT-6.2 Sol https://chatgpt.com。
 - 工程列表： GPT-6.2 Sol https://chatgpt.com。
+- 多版本编译： GPT-6.2 Sol https://chatgpt.com。
+

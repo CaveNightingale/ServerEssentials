@@ -48,13 +48,14 @@ public class BedrockProfileResolver {
 	}
 
 	private CompletableFuture<NameAndId> resolveGamertag(String identifier, String prefix) {
-		NameAndId cached = BedrockProfileCache.cache.get(identifier, prefix);
+		boolean prefixed = identifier.startsWith(prefix);
+		String gamertag = prefixed ? identifier.substring(prefix.length()) : identifier;
+		NameAndId cached = BedrockProfileCache.cache.get(gamertag, prefix);
 		if (cached != null) {
 			return CompletableFuture.completedFuture(cached);
-		} else if (!identifier.startsWith(prefix)) {
+		} else if (!prefixed) {
 			return CompletableFuture.failedFuture(new PlayerNotFoundException("Identifier does not start with the required prefix"));
 		}
-		String gamertag = identifier.substring(prefix.length());
 		String name = prefix + gamertag;
 		String encoded = URLEncoder.encode(gamertag, StandardCharsets.UTF_8).replace("+", "%20");
 		HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint + encoded))

@@ -5,12 +5,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import io.github.cavenightingale.essentials.Essentials;
+import io.github.cavenightingale.essentials.compat.MinecraftCompat;
 import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRules;
 
 @Mixin(targets = {
-		"net.minecraft.world.entity.monster.EnderMan$EndermanTakeBlockGoal",
-		"net.minecraft.world.entity.monster.EnderMan$EndermanLeaveBlockGoal"
+		MinecraftCompat.ENDERMAN_CLASS + "$EndermanTakeBlockGoal",
+		MinecraftCompat.ENDERMAN_CLASS + "$EndermanLeaveBlockGoal"
 })
 public class EndermanEntityMixin {
 	@Redirect(method = "canUse", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/gamerules/GameRules;get(Lnet/minecraft/world/level/gamerules/GameRule;)Ljava/lang/Object;"))

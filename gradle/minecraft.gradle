@@ -1,0 +1,83 @@
+apply plugin: 'net.fabricmc.fabric-loom'
+apply plugin: 'maven-publish'
+
+def minecraftVersion = project.name
+version = property('mod_version')
+group = property('maven_group')
+
+base {
+	archivesName = "${property('archives_base_name')}-${minecraftVersion}"
+}
+
+sourceSets {
+	main {
+		java.srcDir rootProject.file('src/main/java')
+		resources.srcDir rootProject.file('src/main/resources')
+	}
+	test {
+		java.srcDir rootProject.file('src/test/java')
+		resources.srcDir rootProject.file('src/test/resources')
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${minecraftVersion}"
+	implementation "net.fabricmc:fabric-loader:${loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+	include(implementation("me.lucko:fabric-permissions-api:${permissions_api_version}"))
+
+	testImplementation platform("org.junit:junit-bom:5.14.0")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+tasks.named('test', Test) {
+	useJUnitPlatform()
+	def runtimeDir = layout.buildDirectory.dir('test-runtime')
+	workingDir = runtimeDir.get().asFile
+	doFirst {
+		runtimeDir.get().asFile.mkdirs()
+	}
+}
+
+tasks.named('processResources', ProcessResources) {
+	def metadata = [version: project.version, minecraft_version: minecraftVersion]
+	inputs.properties metadata
+
+	filesMatching('fabric.mod.json') {
+		expand metadata
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = 25
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.named('jar', Jar) {
+	def projectName = project.archives_base_name
+	inputs.property 'projectName', projectName
+
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_${projectName}" }
+	}
+}
+
+publishing {
+	publications {
+		create('mavenJava', MavenPublication) {
+			artifactId = base.archivesName.get()
+			from components.java
+		}
+	}
+}
