@@ -16,7 +16,8 @@
     ]
   },
   "mixins": [
-    "serveressentials.mixins.json"
+    "serveressentials.mixins.json",
+    "serveressentials.compat.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.19.5",
@@ -24,5 +25,10 @@
     "minecraft": "~${minecraft_version}",
     "java": ">=25",
     "fabric-permissions-api-v0": "*"
+  },
+  "suggests": {
+    "floodgate-modded": "*",
+    "floodgate": "*",
+    "fabricproxy-lite": "*"
   }
 }

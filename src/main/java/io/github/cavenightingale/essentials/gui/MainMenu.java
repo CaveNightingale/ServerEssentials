@@ -63,8 +63,15 @@ public final class MainMenu {
 			dialog.message(formats.guiNoOtherServers.format());
 		}
 		for (String name : MenuDialog.pageEntries(names, current)) {
-			// The client must send this command so Velocity can intercept it.
-			dialog.commandButton(Component.literal(name), "/server " + name);
+			String command = "/server " + name;
+			Component label = Component.literal(name);
+			if (menu.isBedrock()) {
+				dialog.button(label, () -> menu.showCopyableText(label, formats.guiCopyCommand.format(),
+						command, () -> servers(current)));
+			} else {
+				// The client must send this command so Velocity can intercept it.
+				dialog.commandButton(label, command);
+			}
 		}
 		dialog.pagination(current, names.size(), this::servers);
 		menu.show(dialog, formats.guiBackToMain.format(), this::open);

@@ -4,6 +4,7 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import io.github.cavenightingale.essentials.utils.ServerTranslation;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.HolderSet;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.ClickEvent;
@@ -27,11 +28,13 @@ import net.minecraft.server.dialog.body.DialogBody;
 import net.minecraft.server.dialog.body.PlainMessage;
 import net.minecraft.server.dialog.input.BooleanInput;
 import net.minecraft.server.dialog.input.TextInput;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
@@ -76,11 +79,21 @@ public final class MenuDialog {
 	private final String token = UUID.randomUUID().toString();
 	private final Component title;
 	private final List<Consumer<CompoundTag>> callbacks = new ArrayList<>();
-	private final List<ActionButton> buttons = new ArrayList<>();
+	private final List<FormAction> buttons = new ArrayList<>();
 	private final List<DialogBody> body = new ArrayList<>();
 	private final List<Input> inputs = new ArrayList<>();
-	private ActionButton footer;
-	private ActionButton back;
+	private final List<FormAction> links = new ArrayList<>();
+	private final List<Component> messages = new ArrayList<>();
+	private FormAction footer;
+	private FormAction back;
+
+	public record FormAction(ActionButton button, BiConsumer<ServerPlayer, CompoundTag> handler) {
+		public String label() {
+			String label = button.button().label().getString();
+			return button.button().tooltip().map(Component::getString)
+					.filter(tooltip -> !tooltip.isBlank()).map(tooltip -> label + "\n" + tooltip).orElse(label);
+		}
+	}
 
 	public MenuDialog(Screen screen) {
 		this(screen.title());
@@ -96,6 +109,7 @@ public final class MenuDialog {
 
 	public void message(Component contents) {
 		body.add(new PlainMessage(contents, 290));
+		messages.add(contents);
 	}
 
 	public void link(Component label, Runnable handler) {
@@ -104,12 +118,13 @@ public final class MenuDialog {
 
 	public void link(Component label, Component tooltip, Runnable handler) {
 		ClickEvent click = callback(ignored -> handler.run());
+		links.add(new FormAction(actionButton(label, tooltip, new StaticAction(click)), (player, form) -> handler.run()));
 		var text = label.copy().withStyle(ChatFormatting.AQUA, ChatFormatting.UNDERLINE)
 				.withStyle(style -> style.withClickEvent(click));
 		if (tooltip != null) {
 			text.withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(tooltip)));
 		}
-		message(text);
+		body.add(new PlainMessage(text, 290));
 	}
 
 	public void input(String key, Component label, int maxLength) {
@@ -133,7 +148,19 @@ public final class MenuDialog {
 	}
 
 	public void commandButton(Component label, String command) {
-		buttons.add(actionButton(label, null, runCommand(command)));
+		buttons.add(new FormAction(actionButton(label, null, runCommand(command)), (player, ignored) -> {
+			PlayerMenu menu = PlayerMenu.active(player);
+			if (menu == null) {
+				return;
+			}
+			String root = Commands.trimOptionalPrefix(command).split(" ", 2)[0];
+			if (player.level().getServer().getCommands().getDispatcher().getRoot().getChild(root) == null) {
+				menu.showCopyableText(label, formats.guiCopyCommand.format(), command, () -> PlayerMenu.openQuick(player));
+				return;
+			}
+			menu.close();
+			menu.execute(command);
+		}));
 	}
 
 	public void formButton(Component label, String arguments, Consumer<CompoundTag> action) {
@@ -160,11 +187,11 @@ public final class MenuDialog {
 		return true;
 	}
 
-	private ActionButton action(Component label, Component tooltip, String arguments, Consumer<CompoundTag> handler) {
+	private FormAction action(Component label, Component tooltip, String arguments, Consumer<CompoundTag> handler) {
 		ClickEvent.RunCommand click = callback(handler);
 		Action action = arguments == null ? new StaticAction(click)
 				: new CommandTemplate(ParsedTemplate.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive(click.command() + " " + arguments)).getOrThrow());
-		return actionButton(label, tooltip, action);
+		return new FormAction(actionButton(label, tooltip, action), (player, form) -> handler.accept(form));
 	}
 
 	private ClickEvent.RunCommand callback(Consumer<CompoundTag> handler) {
@@ -217,13 +244,26 @@ public final class MenuDialog {
 				throw new IllegalStateException("Two footer buttons require a back action and no body buttons");
 			}
 			// Vanilla invokes the right footer button on Escape.
-			return new ConfirmationDialog(common, footer, back);
+			return new ConfirmationDialog(common, footer.button(), back.button());
 		}
 		if (buttons.isEmpty()) {
 			return back == null ? new DialogListDialog(common, HolderSet.direct(List.of()), Optional.empty(), 1, BUTTON_WIDTH)
-					: new NoticeDialog(common, back);
+					: new NoticeDialog(common, back.button());
 		}
-		return new MultiActionDialog(common, List.copyOf(buttons), Optional.ofNullable(back), 2);
+		return new MultiActionDialog(common, buttons.stream().map(FormAction::button).toList(),
+				Optional.ofNullable(back).map(FormAction::button), 2);
+	}
+
+	public boolean sendBedrock(ServerPlayer player, Consumer<Runnable> onResponse, Runnable onClose) {
+		List<FormAction> actions = new ArrayList<>(links);
+		actions.addAll(buttons);
+		if (footer != null) {
+			actions.add(footer);
+		}
+		if (back != null) {
+			actions.add(back);
+		}
+		return BedrockForms.send(player, title, messages, List.copyOf(inputs), actions, back, onResponse, onClose);
 	}
 
 	private static CommonDialogData common(Component title, DialogAction afterAction, List<DialogBody> body, List<Input> inputs) {

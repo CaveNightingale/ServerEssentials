@@ -3,7 +3,7 @@
 
 ## 构建
 
-使用 JDK 25 运行 `./gradlew build`，构建并测试 Minecraft 26.1、26.2 和 26.3。只构建一个版本时，运行例如 `./gradlew :26.3:build`。模组 JAR 位于 `versions/<Minecraft 版本>/build/libs/`，文件名包含目标 Minecraft 版本。GitHub Actions 会在推送和拉取请求时为每个版本上传单独的构建产物，也支持手动触发。
+使用 JDK 25 运行 `./gradlew build`，构建并测试 Minecraft 26.1、26.2 和 26.3。只构建一个版本时，运行例如 `./gradlew :26.3:build`。模组 JAR 位于 `versions/<Minecraft 版本>/build/libs/`，文件名包含目标 Minecraft 版本。GitHub Actions 会分别上传各版本的模组 JAR。
 
 三个子项目共用 `src/` 下的源码、资源和测试。各版本的 Fabric API 依赖和 Minecraft 兼容代码位于对应的 `versions/<Minecraft 版本>/` 子项目。
 
@@ -38,18 +38,20 @@
 * 数据包可用 `/dialog show <玩家> serveressentials:gui_main` 按该玩家的当前权限打开首页。菜单文案可以在 `config/Essentials/translation.json` 的 `gui*` 字段中修改。
 * 原版快捷操作键默认是 G。静态首页按配置显示按钮，执行按钮命令时使用玩家的实时权限。有待处理的传送请求时，快捷操作切换到 `serveressentials:gui_main_with_tpask`。若有多个快捷操作，先从原版列表中选择 ServerEssentials。
 * 手册入口需要 `config/Essentials/manpages/_index.txt`。`/man [entry]` 将手册显示在聊天栏，`/serveressentials gui man [entry]` 将手册显示在菜单中。
-* 手册内可用 `\see(example.page){查看条目}` 链接其他条目，点击后会在当前界面打开。`\url(https://example.com){查看网页}` 创建网页链接。
+* 手册内可用 `\see(example.page){查看条目}` 链接其他条目，Java 版可点击正文打开条目。`\url(https://example.com){查看网页}` 创建网页链接。基岩版手册菜单在正文下方为每个 `\see` 和 `\url` 显示按钮。条目按钮直接打开对应页面，网页按钮打开预填网址的表单，可复制到浏览器。
 * /serveressentials reload 重新加载配置文件（命令权限除外）
 * `/serveressentials config` 将当前生效的配置导出到 `config/Essentials/config.json.default`，补齐省略字段的默认值。
 * /serveressentials update 将配置文件更新到最新版本的格式
 * `/serveressentials run-on <server_name> "command" [store result|success ...] [then <command>]` 异步执行邻接服务器上的命令。受理时立即返回 1，服务器未配置或命令未获允许时返回 0。对端返回后在本服写入可选的存储目标，再以原命令来源执行可选的 `then` 命令。
 
-邻接服务器在 `config/Essentials/config.json` 中配置。为某一项填写 `velocityName` 后，主菜单的「其他子服」会列出该名称，点击由玩家客户端发送 `/server <velocityName>`。名称需与 Velocity 中注册的名称一致。未设置或留空的子服不会出现在列表。
+邻接服务器在 `config/Essentials/config.json` 中配置。为某一项填写 `velocityName` 后，主菜单的「其他子服」会列出该名称，Java 版点击后由客户端发送 `/server <velocityName>`。基岩版按钮提供预填的命令，可以复制到聊天栏执行。名称需与 Velocity 中注册的名称一致。未设置或留空的子服不会出现在列表。
 
-功能开关也位于 `config/Essentials/config.json`。两个开关默认都是 `false`，改动后重启服务端生效。
+功能开关也位于 `config/Essentials/config.json`。以下开关默认都是 `false`，改动后重启服务端生效。
 
 - `taskEnabled` 启用工程任务和 `/task`。同时开启 `guiEnabled` 时，主菜单会显示「工程列表」。
-- `guiEnabled` 启用 ServerEssentials 对话框菜单和 G 键快捷入口。
+- `guiEnabled` 启用 ServerEssentials 菜单和快捷入口。Java 版使用原版对话框，Floodgate 识别到的基岩版玩家使用原生表单。
+- `floodgateFixEnabled` 在同时安装 FabricProxy-Lite 和 Floodgate 时启用 Velocity 登录转发兼容补丁。使用 Velocity 的现代转发模式。在代理端 Floodgate 配置 `send-floodgate-data: true`，并让代理端与后端 Floodgate 使用匹配的密钥。[参考补丁](https://github.com/DeltAndy123/FabricProxy-Lite-Floodgate/commit/fd70d0dba2a0ad085658a18ba15945fff2646e71)
+- `fwhitelistEnabled` 启用本模组的 `/fwhitelist`。安装 Floodgate 时，该开关同时关闭后端 Floodgate 对同名命令的注册。
 
 同一文件中的 `quickMenu` 和 `quickMenuWithTpask` 分别配置两份 G 键首页。每项包含 `label` 和 `command`，按钮按数组顺序显示。两个字段各有默认值，可以用 `/serveressentials config` 查看。设为 `[]` 可以使用空首页。配置在服务端重启后生效。
 
@@ -65,6 +67,8 @@
   ]
 }
 ```
+
+基岩版可用 `/serveressentials gui` 打开动态菜单，或用 `/serveressentials gui quick` 打开快捷表单。快捷表单与 Java 版 G 键菜单共用 `quickMenu`、`quickMenuWithTpask` 和待处理传送请求状态，按钮命令以点击玩家的身份执行。
 
 ```json
 {

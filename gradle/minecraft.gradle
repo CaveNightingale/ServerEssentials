@@ -22,6 +22,17 @@ sourceSets {
 
 repositories {
 	mavenCentral()
+	maven {
+		url = 'https://repo.opencollab.dev/main/'
+		content {
+			includeGroup 'org.geysermc.floodgate'
+			includeGroup 'org.geysermc.cumulus'
+		}
+	}
+	maven {
+		url = 'https://api.modrinth.com/maven/'
+		content { includeModule 'maven.modrinth', 'fabricproxy-lite' }
+	}
 }
 
 dependencies {
@@ -29,6 +40,10 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 	include(implementation("me.lucko:fabric-permissions-api:${permissions_api_version}"))
+
+	compileOnly('org.geysermc.floodgate:api:core-repackage-2.2.5-SNAPSHOT') { transitive = false }
+	compileOnly('org.geysermc.cumulus:cumulus:1.1.2') { transitive = false }
+	compileOnly('maven.modrinth:fabricproxy-lite:CsEpiziv') { transitive = false }
 
 	testImplementation platform("org.junit:junit-bom:5.14.0")
 	testImplementation "org.junit.jupiter:junit-jupiter"

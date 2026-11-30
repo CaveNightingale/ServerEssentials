@@ -30,6 +30,8 @@ public final class GuiCommand {
 		return Commands.literal("gui")
 				.executes(ctx -> PlayerMenu.openScreen(ctx.getSource().getPlayerOrException(), Screen.MAIN))
 				.then(open)
+				.then(Commands.literal("quick")
+						.executes(ctx -> PlayerMenu.openQuick(ctx.getSource().getPlayerOrException())))
 				.then(Commands.literal("man")
 						.executes(ctx -> PlayerMenu.openManual(ctx.getSource().getPlayerOrException(), null))
 						.then(ManCommand.entryArgument().executes(ctx -> PlayerMenu.openManual(ctx.getSource().getPlayerOrException(),

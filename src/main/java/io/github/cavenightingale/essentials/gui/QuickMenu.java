@@ -1,6 +1,7 @@
 package io.github.cavenightingale.essentials.gui;
 
 import io.github.cavenightingale.essentials.commands.TpaCommand;
+import io.github.cavenightingale.essentials.compat.FloodgateSupport;
 import io.github.cavenightingale.essentials.compat.MinecraftCompat;
 import io.github.cavenightingale.essentials.utils.Config;
 import io.github.cavenightingale.essentials.utils.Config.QuickMenuEntry;
@@ -51,11 +52,12 @@ public final class QuickMenu {
 	}
 
 	private static void registerDialogs(Registry<Dialog> registry) {
-		Registry.register(registry, MAIN, build(Config.config.quickMenu));
-		Registry.register(registry, WITH_TPASK, build(Config.config.quickMenuWithTpask));
+		Registry.register(registry, MAIN, buildPage(false).build(DialogAction.CLOSE));
+		Registry.register(registry, WITH_TPASK, buildPage(true).build(DialogAction.CLOSE));
 	}
 
-	private static Dialog build(List<QuickMenuEntry> entries) {
+	public static MenuDialog buildPage(boolean withTpask) {
+		List<QuickMenuEntry> entries = withTpask ? Config.config.quickMenuWithTpask : Config.config.quickMenu;
 		MenuDialog page = new MenuDialog(MenuDialog.Screen.MAIN);
 		for (QuickMenuEntry entry : entries) {
 			if (entry != null && entry.label() != null && !entry.label().isBlank() && entry.command() != null) {
@@ -68,11 +70,11 @@ public final class QuickMenu {
 		if (!page.hasButtons()) {
 			page.message(formats.guiNoActions.format());
 		}
-		return page.build(DialogAction.CLOSE);
+		return page;
 	}
 
 	public static void refresh(ServerPlayer player) {
-		if (!Config.config.guiEnabled) {
+		if (!Config.config.guiEnabled || FloodgateSupport.isBedrock(player.getUUID())) {
 			return;
 		}
 		Registry<Dialog> registry = player.registryAccess().lookupOrThrow(Registries.DIALOG);

@@ -43,6 +43,11 @@ public class Config {
 		// These features register commands and lifecycle hooks at startup.
 		loaded.taskEnabled = config.taskEnabled;
 		loaded.guiEnabled = config.guiEnabled;
+		loaded.floodgateFixEnabled = config.floodgateFixEnabled;
+		loaded.fwhitelistEnabled = config.fwhitelistEnabled;
+		// The Java quick actions are registered from these lists at startup.
+		loaded.quickMenu = config.quickMenu;
+		loaded.quickMenuWithTpask = config.quickMenuWithTpask;
 		config = loaded;
 	}
 
@@ -118,6 +123,8 @@ public class Config {
 	public boolean guiEnabled = false;
 
 	/** Enables the Geyser Global API based whitelist command polyfill. Requires a server restart. */
+	public boolean floodgateFixEnabled = false;
+
 	public boolean fwhitelistEnabled = false;
 
 	public String fwhitelistUsernamePrefix = ".";

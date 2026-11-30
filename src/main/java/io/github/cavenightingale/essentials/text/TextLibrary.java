@@ -2,15 +2,33 @@ package io.github.cavenightingale.essentials.text;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.net.URI;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.item.ItemStackTemplate;
+import org.jetbrains.annotations.Nullable;
 
 public class TextLibrary {
+	public record Link(Component label, ClickEvent action) {
+		public @Nullable String value() {
+			return switch (action) {
+				case ClickEvent.OpenUrl url -> url.uri().toString();
+				case ClickEvent.RunCommand command -> command.command();
+				case ClickEvent.SuggestCommand command -> command.command();
+				case ClickEvent.CopyToClipboard copy -> copy.value();
+				default -> null;
+			};
+		}
+	}
+
 	public static void openStyles(TextRuntime runtime) {
+		openStyles(runtime, null);
+	}
+
+	public static void openStyles(TextRuntime runtime, @Nullable Consumer<Link> links) {
 		runtime.put("translate", (env, cb, args) -> TextLike.text(Component.translatable(env.invoke(cb).toString())));
 		runtime.put("color", (env, cb, args) -> {
 			if (args.length != 1) {
@@ -56,7 +74,7 @@ public class TextLibrary {
 					case COPY_TO_CLIPBOARD -> new ClickEvent.CopyToClipboard(value);
 					default -> throw new TextRuntime.TextRuntimeException("Unsupported click action " + clickAction.getSerializedName());
 				};
-				return env.invoke(cb).apply(t -> t.withStyle(s -> s.withClickEvent(event)));
+				return attachLink(env.invoke(cb), event, links);
 			});
 		}
 		// hover events
@@ -104,18 +122,23 @@ public class TextLibrary {
 	}
 
 	public static void openLinks(TextRuntime runtime, String pageCommand) {
+		openLinks(runtime, pageCommand, null);
+	}
+
+	public static void openLinks(TextRuntime runtime, String pageCommand, @Nullable Consumer<Link> links) {
 		runtime.put("see", (env, cb, args) -> {
 			if (args.length != 1) {
 				throw new TextRuntime.TextRuntimeException("Expected one argument for \\see(entry){}");
 			}
 			String entry = env.invoke(args[0]).toString().trim();
 			String command = entry.isEmpty() ? pageCommand : pageCommand + " " + StringArgumentType.escapeIfRequired(entry);
-			return env.invoke(cb).apply(text -> text.withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand(command))));
+			return attachLink(env.invoke(cb), new ClickEvent.RunCommand(command), links);
 		});
-		runtime.put("url", TextLibrary::openWebLink);
+		runtime.put("url", (env, cb, args) -> openWebLink(env, cb, args, links));
 	}
 
-	private static TextLike openWebLink(TextRuntime env, TextFunction content, TextFunction[] args) throws TextRuntime.TextRuntimeException {
+	private static TextLike openWebLink(TextRuntime env, TextFunction content, TextFunction[] args,
+			@Nullable Consumer<Link> links) throws TextRuntime.TextRuntimeException {
 		if (args.length != 1) {
 			throw new TextRuntime.TextRuntimeException("Expected one argument for \\url(https://...){}");
 		}
@@ -128,6 +151,13 @@ public class TextLibrary {
 		if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) || uri.getRawAuthority() == null) {
 			throw new TextRuntime.TextRuntimeException("Expected an HTTP or HTTPS URL for \\url");
 		}
-		return env.invoke(content).apply(text -> text.withStyle(style -> style.withClickEvent(new ClickEvent.OpenUrl(uri))));
+		return attachLink(env.invoke(content), new ClickEvent.OpenUrl(uri), links);
+	}
+
+	private static TextLike attachLink(TextLike contents, ClickEvent action, @Nullable Consumer<Link> links) {
+		if (links != null) {
+			links.accept(new Link(contents.toText(), action));
+		}
+		return contents.apply(text -> text.withStyle(style -> style.withClickEvent(action)));
 	}
 }

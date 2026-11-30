@@ -13,6 +13,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 
+import io.github.cavenightingale.essentials.compat.FloodgateFix;
 import io.github.cavenightingale.essentials.gui.QuickMenu;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.inventory.ServerInventories;
@@ -54,6 +55,7 @@ public class Essentials implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		BedrockProfileCache.register();
+		FloodgateFix.register();
 		if (Config.config.guiEnabled) {
 			QuickMenu.register();
 		}

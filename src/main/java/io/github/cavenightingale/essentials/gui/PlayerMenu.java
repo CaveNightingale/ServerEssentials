@@ -2,6 +2,8 @@ package io.github.cavenightingale.essentials.gui;
 
 import com.mojang.brigadier.tree.CommandNode;
 import io.github.cavenightingale.essentials.commands.ManCommand;
+import io.github.cavenightingale.essentials.commands.TpaCommand;
+import io.github.cavenightingale.essentials.compat.FloodgateSupport;
 import io.github.cavenightingale.essentials.gui.MenuDialog.Screen;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -13,7 +15,6 @@ import net.minecraft.server.dialog.Dialog;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
-
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
 
 public final class PlayerMenu {
@@ -23,6 +24,7 @@ public final class PlayerMenu {
 	}
 
 	private final ServerPlayer player;
+	private final boolean bedrock;
 	private final LocationMenu locations;
 	private final TeleportMenu teleports;
 	private final InventoryMenu inventories;
@@ -31,9 +33,11 @@ public final class PlayerMenu {
 	private MenuDialog page;
 	private Dialog dialog;
 	private long manualRequest;
+	private long renderedPage;
 
 	private PlayerMenu(ServerPlayer player) {
 		this.player = player;
+		this.bedrock = FloodgateSupport.isBedrock(player.getUUID());
 		this.locations = new LocationMenu(this, player);
 		this.teleports = new TeleportMenu(this, player);
 		this.inventories = new InventoryMenu(this);
@@ -67,10 +71,22 @@ public final class PlayerMenu {
 			case TASKS -> menu.openTasks();
 			case UTILITIES -> menu.main.utilities();
 			case MANUAL -> {
-				menu.openMain();
+				if (!menu.bedrock) {
+					menu.openMain();
+				}
 				ManualMenu.open(menu);
 			}
 		}
+		return 1;
+	}
+
+	public static int openQuick(ServerPlayer player) {
+		PlayerMenu menu = new PlayerMenu(player);
+		if (!menu.bedrock || !menu.canUse("serveressentials", "gui", "quick")) {
+			return 0;
+		}
+		menu.connection().serveressentials_setMenu(menu);
+		menu.show(QuickMenu.buildPage(TpaCommand.hasIncoming(player.getUUID())));
 		return 1;
 	}
 
@@ -81,13 +97,37 @@ public final class PlayerMenu {
 		}
 		if (!menu.canReadManual(entry != null)) {
 			menu.unavailable();
+			menu.restoreBedrockManual();
 			return 0;
 		}
 		if (menu.page == null) {
 			menu.connection().serveressentials_setMenu(menu);
-			menu.openMain();
+			if (!menu.bedrock) {
+				menu.openMain();
+			}
 		}
 		return ManCommand.openInMenu(entry, player.createCommandSourceStack(), menu);
+	}
+
+	public boolean isBedrock() {
+		return bedrock;
+	}
+
+	public void restoreBedrockManual() {
+		if (bedrock && active(player) == this && canOpen()) {
+			if (page == null) {
+				openMain();
+			} else {
+				show(page);
+			}
+		}
+	}
+
+	public void showCopyableText(Component title, Component label, String value, Runnable back) {
+		MenuDialog copy = new MenuDialog(title);
+		copy.input("value", label, Math.max(1, value.length()), value);
+		copy.footerButton(formats.guiBackToMain.format(), back);
+		show(copy, formats.guiBackToMain.format(), back);
 	}
 
 	public boolean click(String token, int button, CompoundTag form) {
@@ -96,7 +136,7 @@ public final class PlayerMenu {
 			unavailable();
 			return false;
 		}
-		return page.click(token, button, form);
+		return !bedrock && page != null && page.click(token, button, form);
 	}
 
 	public static PlayerMenu active(ServerPlayer player) {
@@ -114,7 +154,9 @@ public final class PlayerMenu {
 
 	public void close() {
 		connection().serveressentials_setMenu(null);
-		player.connection.send(ClientboundClearDialogPacket.INSTANCE);
+		if (!bedrock) {
+			player.connection.send(ClientboundClearDialogPacket.INSTANCE);
+		}
 	}
 
 	private boolean canOpen() {
@@ -186,8 +228,36 @@ public final class PlayerMenu {
 
 	public void show(MenuDialog page) {
 		manualRequest++;
+		long rendered = ++renderedPage;
 		this.page = page;
+		if (bedrock) {
+			dialog = null;
+			var server = player.level().getServer();
+			if (!page.sendBedrock(player, response -> server.execute(() -> {
+				if (!isShowing(rendered)) {
+					return;
+				}
+				if (!canOpen()) {
+					close();
+					unavailable();
+					return;
+				}
+				response.run();
+			}), () -> server.execute(() -> {
+				if (isShowing(rendered)) {
+					close();
+				}
+			}))) {
+				close();
+				unavailable();
+			}
+			return;
+		}
 		dialog = page.build();
 		player.openDialog(Holder.direct(dialog));
+	}
+
+	private boolean isShowing(long rendered) {
+		return active(player) == this && renderedPage == rendered && player.connection.isAcceptingMessages();
 	}
 }
