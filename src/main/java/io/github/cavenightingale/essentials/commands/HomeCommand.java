@@ -1,5 +1,9 @@
 package io.github.cavenightingale.essentials.commands;
 
+import io.github.cavenightingale.essentials.utils.CommandSources;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+
 import java.util.concurrent.CompletableFuture;
 
 import org.jetbrains.annotations.Nullable;
@@ -29,15 +33,15 @@ public class HomeCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 
 		dispatcher.register(Commands.literal("home").requires(opLevel(1)).executes(ctx -> home(ctx.getSource(), "spawn"))
-				.then(Commands.argument("name", StringArgumentType.string()).suggests(HomeCommand::suggestWarps).executes(ctx -> home(ctx.getSource(), StringArgumentType.getString(ctx, "name")))));
+				.then(Commands.argument("name", StringArgument.string()).suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> suggestWarps(ctx, builder))).executes(ctx -> home(ctx.getSource(), StringArgumentType.getString(ctx, "name")))));
 
 		dispatcher.register(Commands.literal("back").requires(opLevel(0)).executes(ctx -> home(ctx.getSource(), "back")));
 
 		dispatcher.register(Commands.literal("sethome").requires(opLevel(1))
-				.then(Commands.argument("name", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), null))
-						.then(Commands.argument("description", StringArgumentType.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), StringArgumentType.getString(ctx, "description"))))));
+				.then(Commands.argument("name", StringArgument.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), null))
+						.then(Commands.argument("description", StringArgument.string()).executes(ctx -> setHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource(), StringArgumentType.getString(ctx, "description"))))));
 
-		dispatcher.register(Commands.literal("delhome").requires(opLevel(1)).then(Commands.argument("name", StringArgumentType.string()).executes(ctx -> delHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource()))));
+		dispatcher.register(Commands.literal("delhome").requires(opLevel(1)).then(Commands.argument("name", StringArgument.string()).executes(ctx -> delHome(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "name"), ctx.getSource()))));
 	}
 
 	public static int home(CommandSourceStack src, String name) throws CommandSyntaxException {
@@ -75,8 +79,12 @@ public class HomeCommand {
 		}
 	}
 
-	public static CompletableFuture<Suggestions> suggestWarps(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) throws CommandSyntaxException {
-		for(Warps.Warp warp : PlayerData.get(context.getSource().getPlayerOrException()).getSavable().homes.values()) {
+	public static CompletableFuture<Suggestions> suggestWarps(final CommandContext<?> context, final SuggestionsBuilder builder) throws CommandSyntaxException {
+		CommandSourceStack source = CommandSources.of(context.getSource());
+		if (source == null) {
+			return builder.buildFuture();
+		}
+		for(Warps.Warp warp : PlayerData.get(source.getPlayerOrException()).getSavable().homes.values()) {
 			MutableComponent text = formats.warpLocation.format(warp.world().toString(), BlockPos.containing(warp.loc()).toShortString()).withStyle(ChatFormatting.GRAY);
 			if(warp.description() != null)
 				text.append(Component.literal("  " + warp.description()).withStyle(ChatFormatting.AQUA));

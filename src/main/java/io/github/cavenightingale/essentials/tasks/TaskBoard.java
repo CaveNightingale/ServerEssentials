@@ -2,9 +2,12 @@ package io.github.cavenightingale.essentials.tasks;
 
 import com.google.gson.JsonParseException;
 import io.github.cavenightingale.essentials.Essentials;
-import me.lucko.fabric.api.permissions.v0.Permissions;
+import io.github.cavenightingale.essentials.EssentialsCommands;
+import io.github.cavenightingale.essentials.utils.PermissionNodes;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.permission.v1.PermissionNode;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -44,6 +47,8 @@ public final class TaskBoard {
 	private static final int VERSION = 1;
 	private static final Path SAVE_PATH = Path.of("config", "Essentials", "tasks.json");
 	private static final Map<MinecraftServer, TaskBoard> BOARDS = new IdentityHashMap<>();
+	private static final PermissionNode<Boolean> PUBLISH = PermissionNodes.of(Identifier.fromNamespaceAndPath("serveressentials", "tasks.publish"));
+	private static final PermissionNode<Boolean> MODERATE = PermissionNodes.of(Identifier.fromNamespaceAndPath("serveressentials", "tasks.moderate"));
 
 	public enum Action {
 		CLAIM, LEAVE, SUBMIT, APPROVE, RETURN, REOPEN, ARCHIVE, RESTORE
@@ -100,21 +105,21 @@ public final class TaskBoard {
 
 	public static boolean canRead(ServerPlayer player) {
 		var source = player.createCommandSourceStack();
-		var command = source.getServer().getCommands().getDispatcher().getRoot().getChild(COMMAND);
+		var command = EssentialsCommands.commandRoot(source.getServer()).getChild(COMMAND);
 		return command != null && command.canUse(source);
 	}
 
 	public static boolean canPublish(ServerPlayer player) {
-		return isModerator(player) || hasPermission(player, "serveressentials.tasks.publish");
+		return isModerator(player) || hasPermission(player, PUBLISH);
 	}
 
 	public static boolean isModerator(ServerPlayer player) {
-		return hasPermission(player, "serveressentials.tasks.moderate");
+		return hasPermission(player, MODERATE);
 	}
 
-	private static boolean hasPermission(ServerPlayer player, String permission) {
+	private static boolean hasPermission(ServerPlayer player, PermissionNode<Boolean> permission) {
 		var source = player.createCommandSourceStack();
-		return Permissions.check(source, permission, opLevel(2).test(source));
+		return source.checkPermission(permission, opLevel(2).test(source));
 	}
 
 	public boolean canManage(ServerPlayer player, Task task) {

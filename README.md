@@ -3,9 +3,9 @@
 
 ## 构建
 
-使用 JDK 25 运行 `./gradlew build`，构建并测试 Minecraft 26.1、26.2 和 26.3。只构建一个版本时，运行例如 `./gradlew :26.3:build`。模组 JAR 位于 `versions/<Minecraft 版本>/build/libs/`，文件名包含目标 Minecraft 版本。GitHub Actions 会分别上传各版本的模组 JAR。
+使用 JDK 25 运行 `./gradlew build`，构建并测试 Minecraft 26.4 和 26.4.1。只构建一个版本时，运行例如 `./gradlew :26.4:build`。模组 JAR 位于 `versions/<Minecraft 版本>/build/libs/`，文件名包含目标 Minecraft 版本。GitHub Actions 会分别上传各版本的模组 JAR。
 
-三个子项目共用 `src/` 下的源码、资源和测试。各版本的 Fabric API 依赖和 Minecraft 兼容代码位于对应的 `versions/<Minecraft 版本>/` 子项目。
+两个子项目共用 `src/` 下的源码、资源和测试。各版本的 Fabric API 依赖位于 `versions/<Minecraft 版本>/build.gradle`。
 
 ## 命令
 ### home系列命令
@@ -24,6 +24,8 @@
 * /delwarp 删除传送点
 ### essperm系列命令
 * /serveressentials essperm command 为一个命令指派一个权限节点（下级命令需有上级命令权限才能使用）
+  权限节点通过 Fabric Permission API v1 检查。设置时使用带引号的 `"namespace:path"`（如 `"serveressentials:tasks.moderate"`，对应 LuckPerms 的 `serveressentials.tasks.moderate`），使用 `-` 恢复原版权限。升级时请清空旧的 `config/Essentials/permission.json`，再按新格式重新配置。
+  自定义权限只替代玩家来源的 OP 门槛，不会改变命令对来源的限制。非玩家来源即使用 `execute as` 选中玩家，也仍按命令原有规则检查。
 * /serveressentials essperm usermod 修改一个管理员的信息（管理级别、是否无视玩家人数上限）
 ### 杂项命令
 * /hat 互换手中物品与头盔物品栏
@@ -90,6 +92,8 @@
 ```mcfunction
 serveressentials run-on survival "time query day" store result score #remote days then scoreboard players get #remote days
 ```
+
+`runOnPermissionLevel` 为最低 OP 等级（0–4，默认 2）。设为 5 或更高时，所有来源（含控制台）均不能执行；负值无效，也会禁用命令。在数据包函数中使用时，`function-permission-level` 也须达到该门槛。
 
 连接会复用到关服或对端断开。连接失败会写入日志，本次请求到此结束，无存储或 `then` 操作。每条连接保留最近 256 个已完成请求的输出路由，用于转发迟到的输出。
 

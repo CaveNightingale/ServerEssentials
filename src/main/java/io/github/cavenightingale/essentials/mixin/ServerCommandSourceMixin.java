@@ -7,10 +7,9 @@ import org.spongepowered.asm.mixin.Shadow;
 import io.github.cavenightingale.essentials.misc.CommandSourceWithOutput;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
 
 @Mixin(CommandSourceStack.class)
-public abstract class ServerCommandSourceMixin implements SharedSuggestionProvider, CommandSourceWithOutput {
+public abstract class ServerCommandSourceMixin implements CommandSourceWithOutput {
     @Shadow @Final private CommandSource source;
 
     @Override

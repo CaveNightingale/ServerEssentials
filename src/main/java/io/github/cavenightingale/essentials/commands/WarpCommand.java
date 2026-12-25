@@ -1,5 +1,8 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+
 import java.util.concurrent.CompletableFuture;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -23,7 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 public class WarpCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-		dispatcher.register(Commands.literal("warp").requires(opLevel(0)).then(Commands.argument("name", StringArgumentType.string()).suggests(WarpCommand::suggestWarps).executes(ctx -> {
+		dispatcher.register(Commands.literal("warp").requires(opLevel(0)).then(Commands.argument("name", StringArgument.string()).suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> suggestWarps(ctx, builder))).executes(ctx -> {
 			Warps.Warp warp = Warps.warps.get(StringArgumentType.getString(ctx, "name"));
 			ServerPlayer entity = ctx.getSource().getPlayerOrException();
 			if(warp == null) {
@@ -34,9 +37,9 @@ public class WarpCommand {
 			}
 			return 1;
 		})));
-		dispatcher.register(Commands.literal("setwarp").requires(opLevel(2)).then(Commands.argument("name", StringArgumentType.string()).executes(ctx -> setWarp(ctx, null))
-				.then(Commands.argument("description", StringArgumentType.string()).executes(ctx -> setWarp(ctx, StringArgumentType.getString(ctx, "description"))))));
-		dispatcher.register(Commands.literal("delwarp").requires(opLevel(2)).then(Commands.argument("name", StringArgumentType.string()).suggests(WarpCommand::suggestWarps).executes(ctx -> {
+		dispatcher.register(Commands.literal("setwarp").requires(opLevel(2)).then(Commands.argument("name", StringArgument.string()).executes(ctx -> setWarp(ctx, null))
+				.then(Commands.argument("description", StringArgument.string()).executes(ctx -> setWarp(ctx, StringArgumentType.getString(ctx, "description"))))));
+		dispatcher.register(Commands.literal("delwarp").requires(opLevel(2)).then(Commands.argument("name", StringArgument.string()).suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> suggestWarps(ctx, builder))).executes(ctx -> {
 			Warps.Warp warp = Warps.warps.get(StringArgumentType.getString(ctx, "name"));
 			if(warp == null) {
 				ctx.getSource().sendFailure(formats.warpNotFound.format());
@@ -59,7 +62,7 @@ public class WarpCommand {
 		return 1;
 	}
 
-	public static CompletableFuture<Suggestions> suggestWarps(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+	public static CompletableFuture<Suggestions> suggestWarps(final CommandContext<?> context, final SuggestionsBuilder builder) {
 		for(Warps.Warp warp : Warps.warps.values()) {
 			MutableComponent text = formats.warpLocation.format(warp.world().toString(), BlockPos.containing(warp.loc()).toShortString()).withStyle(ChatFormatting.GRAY);
 			if(warp.description() != null)

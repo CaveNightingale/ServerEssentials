@@ -1,5 +1,13 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.minecraft.commands.arguments.BooleanArgument;
+import io.github.cavenightingale.essentials.utils.CommandSources;
+import net.minecraft.commands.arguments.DoubleArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -19,7 +27,6 @@ import io.github.cavenightingale.essentials.tasks.TaskBoard.Failure;
 import io.github.cavenightingale.essentials.tasks.TaskBoard.Rejected;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -66,35 +73,35 @@ public final class TaskCommand {
 				.then(Commands.literal("detail").then(taskArgument()
 						.executes(ctx -> execute(ctx, board -> detail(ctx.getSource(), board, task(ctx, board))))))
 				.then(player())
-				.then(Commands.literal("add").then(Commands.argument("path", StringArgumentType.string())
-						.suggests((ctx, builder) -> suggestTasks(ctx, builder, true))
+				.then(Commands.literal("add").then(Commands.argument("path", StringArgument.string())
+						.suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> suggestTasks(ctx, builder, true)))
 						.executes(ctx -> execute(ctx, board -> add(ctx, board, "")))
-						.then(Commands.argument("description", StringArgumentType.greedyString())
+						.then(Commands.argument("description", StringArgument.greedyString())
 								.executes(ctx -> execute(ctx, board -> add(ctx, board, text(ctx, "description")))))))
 				.then(Commands.literal("rename").then(taskArgument()
-						.then(Commands.argument("new_title", StringArgumentType.string())
+						.then(Commands.argument("new_title", StringArgument.string())
 								.executes(ctx -> execute(ctx, board -> rename(ctx, board))))))
 				.then(textEdit("change", "description", Edit.DESCRIPTION))
 				.then(textEdit("criteria", "criteria", Edit.CRITERIA))
 				.then(Commands.literal("deadline").then(taskArgument()
 						.then(Commands.literal("clear").executes(ctx -> execute(ctx, board -> setDeadline(ctx, board, 0))))
-						.then(Commands.argument("days", DoubleArgumentType.doubleArg())
-								.suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("0.5", "1", "3", "7"), builder))
+						.then(Commands.argument("days", DoubleArgument.doubleArg())
+								.suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(List.of("0.5", "1", "3", "7"), builder)))
 								.executes(ctx -> execute(ctx, board -> setDeadline(ctx, board, deadline(DoubleArgumentType.getDouble(ctx, "days"))))))))
 				.then(Commands.literal("priority").then(taskArgument()
 						.then(Commands.literal("clear").executes(ctx -> execute(ctx, board -> setPriority(ctx, board, 0))))
-						.then(Commands.argument("priority", IntegerArgumentType.integer(0, 9))
-								.suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9"), builder))
+						.then(Commands.argument("priority", IntegerArgument.integer(0, 9))
+								.suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9"), builder)))
 								.executes(ctx -> execute(ctx, board -> setPriority(ctx, board, IntegerArgumentType.getInteger(ctx, "priority")))))))
 				.then(Commands.literal("claimable").then(taskArgument()
-						.then(Commands.argument("claimable", BoolArgumentType.bool())
+						.then(Commands.argument("claimable", BooleanArgument.bool())
 								.executes(ctx -> execute(ctx, board -> setClaimable(ctx, board, BoolArgumentType.getBool(ctx, "claimable")))))))
 				.then(action("claim", Action.CLAIM))
 				.then(action("leave", Action.LEAVE))
 				.then(action("submit", Action.SUBMIT))
 				.then(action("approve", Action.APPROVE))
 				.then(Commands.literal("return").then(taskArgument()
-						.then(Commands.argument("reason", StringArgumentType.greedyString())
+						.then(Commands.argument("reason", StringArgument.greedyString())
 								.executes(ctx -> execute(ctx, board -> act(ctx, board, Action.RETURN, false, text(ctx, "reason")))))))
 				.then(action("done", Action.SUBMIT))
 				.then(action("undone", Action.REOPEN))
@@ -128,7 +135,7 @@ public final class TaskCommand {
 	private static LiteralArgumentBuilder<CommandSourceStack> player() {
 		return Commands.literal("player")
 				.executes(ctx -> execute(ctx, board -> player(ctx.getSource(), board, ctx.getSource().getPlayerOrException().getGameProfile().name(), 1)))
-				.then(Commands.argument("player", StringArgumentType.string()).suggests(TaskCommand::suggestPlayerSearch)
+				.then(Commands.argument("player", StringArgument.string()).suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> suggestPlayerSearch(ctx, builder)))
 						.executes(ctx -> execute(ctx, board -> player(ctx.getSource(), board, text(ctx, "player"), 1)))
 						.then(page().executes(ctx -> execute(ctx, board -> player(ctx.getSource(), board, text(ctx, "player"), pageNumber(ctx))))));
 	}
@@ -136,7 +143,7 @@ public final class TaskCommand {
 	private static LiteralArgumentBuilder<CommandSourceStack> textEdit(String name, String argument, Edit edit) {
 		return Commands.literal(name).then(taskArgument()
 				.executes(ctx -> execute(ctx, board -> editText(ctx, board, edit, "")))
-				.then(Commands.argument(argument, StringArgumentType.greedyString())
+				.then(Commands.argument(argument, StringArgument.greedyString())
 						.executes(ctx -> execute(ctx, board -> editText(ctx, board, edit, text(ctx, argument))))));
 	}
 
@@ -154,8 +161,8 @@ public final class TaskCommand {
 		RequiredArgumentBuilder<CommandSourceStack, String> next = null;
 		for (int count = TaskBoard.MAX_ASSIGNEES; count >= 1; count--) {
 			int players = count;
-			var argument = Commands.argument(playerArgument(players), StringArgumentType.string())
-					.suggests((ctx, builder) -> suggestAssignment(ctx, builder, add, players - 1))
+			var argument = Commands.argument(playerArgument(players), StringArgument.string())
+					.suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> suggestAssignment(ctx, builder, add, players - 1)))
 					.executes(ctx -> execute(ctx, board -> assign(ctx, board, add, playerArguments(ctx, players))));
 			if (next != null) {
 				argument.then(next);
@@ -166,19 +173,19 @@ public final class TaskCommand {
 	}
 
 	private static RequiredArgumentBuilder<CommandSourceStack, String> taskArgument() {
-		return Commands.argument("task", StringArgumentType.string())
-				.suggests((ctx, builder) -> suggestTasks(ctx, builder, false));
+		return Commands.argument("task", StringArgument.string())
+				.suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> suggestTasks(ctx, builder, false)));
 	}
 
 	private static RequiredArgumentBuilder<CommandSourceStack, Integer> page() {
-		return Commands.argument("page", IntegerArgumentType.integer(1));
+		return Commands.argument("page", IntegerArgument.integer(1));
 	}
 
 	private static int pageNumber(CommandContext<CommandSourceStack> ctx) {
 		return IntegerArgumentType.getInteger(ctx, "page");
 	}
 
-	private static String text(CommandContext<CommandSourceStack> ctx, String name) {
+	private static String text(CommandContext<?> ctx, String name) {
 		return StringArgumentType.getString(ctx, name);
 	}
 
@@ -186,7 +193,7 @@ public final class TaskCommand {
 		return index == 1 ? "player" : "player" + index;
 	}
 
-	private static List<String> playerArguments(CommandContext<CommandSourceStack> ctx, int count) {
+	private static List<String> playerArguments(CommandContext<?> ctx, int count) {
 		List<String> names = new ArrayList<>(count);
 		for (int index = 1; index <= count; index++) {
 			names.add(text(ctx, playerArgument(index)));
@@ -194,10 +201,13 @@ public final class TaskCommand {
 		return names;
 	}
 
-	private static CompletableFuture<Suggestions> suggestTasks(CommandContext<CommandSourceStack> ctx,
+	private static CompletableFuture<Suggestions> suggestTasks(CommandContext<?> ctx,
 			SuggestionsBuilder builder, boolean parentPath) {
 		try {
-			var source = ctx.getSource();
+			var source = CommandSources.of(ctx.getSource());
+			if (source == null) {
+				return builder.buildFuture();
+			}
 			TaskBoard board = board(source);
 			List<Task> visible = board.tasks().stream().filter(task -> visible(source, board, task)).toList();
 			var paths = new LinkedHashMap<UUID, String>();
@@ -244,26 +254,32 @@ public final class TaskCommand {
 		return true;
 	}
 
-	private static CompletableFuture<Suggestions> suggestPlayerSearch(CommandContext<CommandSourceStack> ctx,
+	private static CompletableFuture<Suggestions> suggestPlayerSearch(CommandContext<?> ctx,
 			SuggestionsBuilder builder) {
 		try {
-			var source = ctx.getSource();
+			var source = CommandSources.of(ctx.getSource());
+			if (source == null) {
+				return builder.buildFuture();
+			}
 			TaskBoard board = board(source);
 			Stream<String> assigned = board.tasks().stream().filter(task -> !board.root(task).archived())
 					.flatMap(task -> task.assignees().entrySet().stream())
 					.map(entry -> playerName(source, entry.getKey(), entry.getValue()));
-			return suggestNames(Stream.concat(source.getOnlinePlayerNames().stream(), assigned), builder);
+			return suggestNames(Stream.concat(List.of(source.getServer().getPlayerNames()).stream(), assigned), builder);
 		} catch (Rejected ignored) {
 			return builder.buildFuture();
 		}
 	}
 
-	private static CompletableFuture<Suggestions> suggestAssignment(CommandContext<CommandSourceStack> ctx,
+	private static CompletableFuture<Suggestions> suggestAssignment(CommandContext<?> ctx,
 			SuggestionsBuilder builder, boolean add, int selected) {
 		try {
-			var source = ctx.getSource();
+			var source = CommandSources.of(ctx.getSource());
+			if (source == null) {
+				return builder.buildFuture();
+			}
 			TaskBoard board = board(source);
-			Task task = task(ctx, board);
+			Task task = resolve(source, board, text(ctx, "task"));
 			if (source.getEntity() instanceof ServerPlayer player && board.canEdit(player, task)) {
 				Stream<String> names = add
 						? source.getServer().getPlayerList().getPlayers().stream()

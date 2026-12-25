@@ -1,5 +1,8 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -37,8 +40,8 @@ public final class GuiCommand {
 						.then(ManCommand.entryArgument().executes(ctx -> PlayerMenu.openManual(ctx.getSource().getPlayerOrException(),
 								StringArgumentType.getString(ctx, "entry")))))
 				.then(Commands.literal("action")
-						.then(Commands.argument("page", StringArgumentType.word())
-								.then(Commands.argument("button", IntegerArgumentType.integer(0))
+						.then(Commands.argument("page", StringArgument.word())
+								.then(Commands.argument("button", IntegerArgument.integer(0))
 										.executes(ctx -> click(ctx, new CompoundTag()))
 										.then(Commands.argument("form", CompoundTagArgument.compoundTag())
 												.executes(ctx -> click(ctx, CompoundTagArgument.getCompoundTag(ctx, "form")))))));

@@ -1,5 +1,8 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.minecraft.commands.arguments.DoubleArgument;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -25,8 +28,9 @@ public class MiscCommand {
 		dispatcher.register(Commands.literal("hat").requires(opLevel(0)).executes(s -> execHat(s.getSource().getPlayerOrException())));
 		dispatcher.register(Commands.literal("ping").requires(opLevel(0)).executes(s -> execPing(s.getSource())));
 		dispatcher.register(Commands.literal("fly").requires(opLevel(1)).executes(s -> execFly(s.getSource())));
-		dispatcher.register(Commands.literal("sit").requires(s -> Config.config.sitEnabled).executes(s -> execSit(s.getSource(), 0.0))
-				.then(Commands.argument("offset", DoubleArgumentType.doubleArg()).requires(opLevel(2)).executes(s -> execSit(s.getSource(), DoubleArgumentType.getDouble(s, "offset")))));
+		dispatcher.register(Commands.literal("sit").requires(PermissionPredicates.custom(context -> Config.config.sitEnabled, false))
+				.executes(s -> execSit(s.getSource(), 0.0))
+				.then(Commands.argument("offset", DoubleArgument.doubleArg()).requires(opLevel(2)).executes(s -> execSit(s.getSource(), DoubleArgumentType.getDouble(s, "offset")))));
 	}
 
 	private static int execAfk(ServerPlayer src) {
@@ -63,7 +67,7 @@ public class MiscCommand {
 	}
 
 	private static int execSit(CommandSourceStack src, double offset) throws CommandSyntaxException {
-		if(!SeatEntity.sit(src.getPlayerOrException(), BlockPos.containing(src.getPosition()), offset)) {
+		if(!Config.config.sitEnabled || !SeatEntity.sit(src.getPlayerOrException(), BlockPos.containing(src.getPosition()), offset)) {
 			src.sendFailure(formats.miscSitFailed.format());
 			return 0;
 		}

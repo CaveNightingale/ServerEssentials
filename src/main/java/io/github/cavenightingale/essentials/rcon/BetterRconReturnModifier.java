@@ -57,13 +57,13 @@ public record BetterRconReturnModifier(boolean json) implements CustomModifierEx
 		}
 	}
 
-	public static void prepareParseFailure(ParseResults<CommandSourceStack> parse, BetterRconCommandSource source) {
+	public static void prepareParseFailure(ParseResults<?> parse, BetterRconCommandSource source) {
 		if (!parse.getReader().canRead() && parse.getContext().getLastChild().getCommand() != null) {
 			return;
 		}
 		// Vanilla reports syntax errors before invoking the redirect modifier.
-		for (CommandContextBuilder<CommandSourceStack> context = parse.getContext(); context != null; context = context.getChild()) {
-			for (ParsedCommandNode<CommandSourceStack> node : context.getNodes()) {
+		for (CommandContextBuilder<?> context = parse.getContext(); context != null; context = context.getChild()) {
+			for (ParsedCommandNode<?> node : context.getNodes()) {
 				if (node.getNode().getRedirectModifier() instanceof BetterRconReturnModifier modifier) {
 					source.startReturnResponse(modifier.json());
 					return;

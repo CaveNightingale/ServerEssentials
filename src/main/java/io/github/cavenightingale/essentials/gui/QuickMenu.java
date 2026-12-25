@@ -1,8 +1,9 @@
 package io.github.cavenightingale.essentials.gui;
 
+import net.minecraft.tags.TagNetworkSerialization.NetworkPayload;
+
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.compat.FloodgateSupport;
-import io.github.cavenightingale.essentials.compat.MinecraftCompat;
 import io.github.cavenightingale.essentials.utils.Config;
 import io.github.cavenightingale.essentials.utils.Config.QuickMenuEntry;
 import io.netty.buffer.Unpooled;
@@ -96,7 +97,7 @@ public final class QuickMenu {
 				}
 				buffer.writeVarIntArray(entries.map(Holder::value).mapToInt(registry::getId).toArray());
 			}
-			player.connection.send(new ClientboundUpdateTagsPacket(Map.of(Registries.DIALOG, MinecraftCompat.readTagPayload(buffer))));
+			player.connection.send(new ClientboundUpdateTagsPacket(Map.of(Registries.DIALOG, NetworkPayload.STREAM_CODEC.decode(buffer))));
 		} finally {
 			buffer.release();
 		}

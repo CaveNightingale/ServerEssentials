@@ -45,9 +45,9 @@ public final class ManualTextTest {
 				links.stream().map(Link::value).toList());
 		assertInstanceOf(ClickEvent.RunCommand.class, links.getFirst().action());
 		assertInstanceOf(ClickEvent.OpenUrl.class, links.get(1).action());
-		assertTrue(lines.get(1).visit((style, text) -> text.equals("Locations") ? Optional.of(style.isBold()) : Optional.empty(),
-				Style.EMPTY).orElseThrow());
-		assertEquals(links.getFirst().action(), lines.get(1).visit((style, text) ->
+		assertTrue(lines.get(1).visitUnbounded((style, text) ->
+				text.equals("Locations") ? Optional.of(style.isBold()) : Optional.empty(), Style.EMPTY).orElseThrow());
+		assertEquals(links.getFirst().action(), lines.get(1).visitUnbounded((style, text) ->
 				Optional.ofNullable(style.getClickEvent()), Style.EMPTY).orElseThrow());
 	}
 
@@ -56,8 +56,8 @@ public final class ManualTextTest {
 		TextRuntime runtime = new TextRuntime().applyModifier(TextLibrary::openStyles, TextLibrary::openPages, TextLibrary::openLinks);
 		List<Component> lines = TextCompiler.compile("\\see(locations){Locations}").execute(runtime, null).toLines();
 		assertEquals(List.of("Locations"), lines.stream().map(Component::getString).toList());
-		assertEquals(new ClickEvent.RunCommand("/man locations"), lines.getFirst().visit((style, text) ->
-				Optional.ofNullable(style.getClickEvent()), Style.EMPTY).orElseThrow());
+		assertEquals(new ClickEvent.RunCommand("/man locations"), lines.getFirst().visitUnbounded(
+				(style, text) -> Optional.ofNullable(style.getClickEvent()), Style.EMPTY).orElseThrow());
 	}
 
 	@Test

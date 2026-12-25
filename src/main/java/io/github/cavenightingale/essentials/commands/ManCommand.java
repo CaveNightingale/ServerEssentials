@@ -1,5 +1,8 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+
 import static io.github.cavenightingale.essentials.Essentials.LOGGER;
 import static io.github.cavenightingale.essentials.utils.CommandPredicates.opLevel;
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
@@ -41,11 +44,11 @@ public class ManCommand {
 				.executes(ctx -> execMan(null, ctx.getSource(), null))
 				.then(entryArgument().executes(ctx -> execMan(StringArgumentType.getString(ctx, "entry"), ctx.getSource(), null))));
 		dispatcher.register(Commands.literal("manview").requires(opLevel(2))
-				.then(Commands.argument("text", StringArgumentType.greedyString()).executes(s -> execManView(StringArgumentType.getString(s, "text"), s.getSource()))));
+				.then(Commands.argument("text", StringArgument.greedyString()).executes(s -> execManView(StringArgumentType.getString(s, "text"), s.getSource()))));
 	}
 
 	public static RequiredArgumentBuilder<CommandSourceStack, String> entryArgument() {
-		return Commands.argument("entry", StringArgumentType.string()).suggests(ManCommand::suggestManPage);
+		return Commands.argument("entry", StringArgument.string()).suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> suggestManPage(ctx, builder)));
 	}
 
 	private static final Path MANPAGES = Path.of("config/Essentials/manpages");
@@ -134,7 +137,7 @@ public class ManCommand {
 		LOGGER.info("failed to load page " + entry, cause);
 	}
 
-	private static CompletableFuture<Suggestions> suggestManPage(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+	private static CompletableFuture<Suggestions> suggestManPage(final CommandContext<?> context, final SuggestionsBuilder builder) {
 		return builder.buildFuture();
 	}
 

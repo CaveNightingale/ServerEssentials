@@ -13,29 +13,55 @@ import com.mojang.brigadier.tree.CommandNode;
 
 import io.github.cavenightingale.essentials.misc.CommandSourceWithOutput;
 import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
-import me.lucko.fabric.api.permissions.v0.Permissions;
+import io.github.cavenightingale.essentials.utils.PermissionNodes;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 
 @Mixin(value = CommandNode.class, remap = false)
 public class CommandNodeMixin implements CommandNodeWithPermission {
 	@Shadow @Final private Predicate<Object> requirement;
-	String permissionNode = null;
+	private Identifier permissionNode = null;
+	private CommandNodeWithPermission permissionSource = null;
 
 	@Override
-	public void serveressential_setPermission(String node) {
+	public void serveressential_setPermission(Identifier node) {
 		permissionNode = node;
 	}
 
 	@Override
-	public String serveressential_getPermission() {
-		return permissionNode;
+	public Identifier serveressential_getPermission() {
+		if (permissionNode != null) {
+			return permissionNode;
+		}
+		return permissionSource == null ? null : permissionSource.serveressential_getPermission();
+	}
+
+	@Override
+	public void serveressential_setPermissionSource(CommandNodeWithPermission source) {
+		permissionSource = source;
 	}
 
 	@Inject(method = "canUse", at = @At("HEAD"), cancellable = true)
 	public void canUse(Object source, CallbackInfoReturnable<Boolean> cir) {
-		if(source instanceof CommandSourceStack src && permissionNode != null && ((CommandSourceWithOutput) src).serveressentials_isPlayerOutput()) {
-			cir.setReturnValue(Permissions.check(src, permissionNode) && requirement.test(src.withPermission(LevelBasedPermissionSet.OWNER)));
+		Identifier permission = serveressential_getPermission();
+		if (permission == null || !(source instanceof PermissionContextOwner owner)) {
+			return;
 		}
+		PermissionContext context = owner.getPermissionContext();
+		if (context == null) {
+			return;
+		}
+		CommandSourceStack stack = context.get(PermissionContext.COMMAND_SOURCE_STACK);
+		if (stack == null || !((CommandSourceWithOutput) stack).serveressentials_isPlayerOutput()) {
+			return;
+		}
+		if (!context.checkPermission(PermissionNodes.of(permission), false)) {
+			cir.setReturnValue(false);
+			return;
+		}
+		cir.setReturnValue(requirement.test(stack.withPermission(LevelBasedPermissionSet.OWNER)));
 	}
 }

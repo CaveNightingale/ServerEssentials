@@ -1,5 +1,9 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+
 import java.util.Collection;
 
 import com.mojang.brigadier.arguments.BoolArgumentType;
@@ -12,11 +16,13 @@ import com.mojang.brigadier.tree.CommandNode;
 
 import io.github.cavenightingale.essentials.EssentialsCommands;
 import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
+import io.github.cavenightingale.essentials.utils.PermissionNodes;
 import static io.github.cavenightingale.essentials.utils.CommandPredicates.opLevel;
 import static io.github.cavenightingale.essentials.utils.ServerTranslation.formats;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.GameProfileArgument;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionLevel;
@@ -29,23 +35,23 @@ public class EssPermCommand {
 		return Commands.literal("essperm").requires(opLevel(4))
 				.then(Commands.literal("command")
 						.then(Commands.literal("set")
-								.then(Commands.argument("commandNode", StringArgumentType.string())
-										.then(Commands.argument("permissionNode", StringArgumentType.string()).executes(ctx -> setCommandPermission(ctx, false))
+								.then(Commands.argument("commandNode", StringArgument.string())
+										.then(Commands.argument("permissionNode", StringArgument.string()).executes(ctx -> setCommandPermission(ctx, false))
 												.then(Commands.literal("recursion").executes(ctx -> setCommandPermission(ctx, true))))))
 						.then(Commands.literal("get")
-								.then(Commands.argument("commandNode", StringArgumentType.string()).executes(ctx -> getCommandPermission(ctx, false))
+								.then(Commands.argument("commandNode", StringArgument.string()).executes(ctx -> getCommandPermission(ctx, false))
 										.then(Commands.literal("recursion").executes(ctx -> getCommandPermission(ctx, true))))))
 				.then(Commands.literal("usermod")
 						.then(Commands.literal("operator").executes(EssPermCommand::listOperators)
 								.then(Commands.argument("player", GameProfileArgument.gameProfile())
-										.then(Commands.argument("level", IntegerArgumentType.integer(0, 4))
-												.then(Commands.argument("byPassPlayerLimit", BoolArgumentType.bool()).executes(EssPermCommand::usermodOperator))))));
+										.then(Commands.argument("level", IntegerArgument.integer(0, 4))
+												.then(Commands.argument("byPassPlayerLimit", BooleanArgument.bool()).executes(EssPermCommand::usermodOperator))))));
 	}
 
 	private static int setCommandPermission(CommandContext<CommandSourceStack> ctx, boolean recursion) {
 		String commandPath = StringArgumentType.getString(ctx, "commandNode");
 		String permissionNode = StringArgumentType.getString(ctx, "permissionNode");
-		CommandNode<?> node = ctx.getSource().getServer().getCommands().getDispatcher().getRoot();
+		CommandNode<?> node = EssentialsCommands.commandRoot(ctx.getSource().getServer());
 		for(String s : commandPath.split("\\.")) {
 			node = node.getChild(s);
 			if (node == null) {
@@ -53,15 +59,20 @@ public class EssPermCommand {
 				return 0;
 			}
 		}
-		permissionNode = permissionNode.equals("-") ? null : permissionNode;
-		updatePermission(node, permissionNode, recursion);
+		boolean reset = permissionNode.equals("-");
+		Identifier permission = reset ? null : PermissionNodes.parse(permissionNode);
+		if (!reset && permission == null) {
+			ctx.getSource().sendFailure(formats.esspermInvalidPermissionNode.format(permissionNode));
+			return 0;
+		}
+		updatePermission(node, permission, recursion);
 		EssentialsCommands.resendCommandTree(ctx.getSource().getServer());
 		EssentialsCommands.saveCommandPermissions(ctx.getSource().getServer());
-		String permissionDisplay = permissionNode == null ? "原版权限" : permissionNode;
+		String permissionDisplay = reset ? "原版权限" : permissionNode;
 		ctx.getSource().sendSuccess(() -> (recursion ? formats.esspermCommandPermissionSettedRecursion : formats.esspermCommandPermissionSetted).format(commandPath, permissionDisplay), true);
 		return 1;
 	}
-	private static void updatePermission(CommandNode<?> node, String perm, boolean recursion) {
+	private static void updatePermission(CommandNode<?> node, Identifier perm, boolean recursion) {
 		((CommandNodeWithPermission) node).serveressential_setPermission(perm);
 		if(recursion) {
 			for(CommandNode<?> child : node.getChildren()) {
@@ -78,7 +89,7 @@ public class EssPermCommand {
 
 	private static int getCommandPermission(CommandContext<CommandSourceStack> ctx, boolean recursion) {
 		String commandPath = StringArgumentType.getString(ctx, "commandNode");
-		CommandNode<?> node = ctx.getSource().getServer().getCommands().getDispatcher().getRoot();
+		CommandNode<?> node = EssentialsCommands.commandRoot(ctx.getSource().getServer());
 		for(String s : commandPath.split("\\.")) {
 			node = node.getChild(s);
 			if (node == null) {
@@ -91,11 +102,11 @@ public class EssPermCommand {
 	}
 
 	private static void sendPermission(CommandNode<?> node, String path, CommandSourceStack src, boolean recursion) {
-		String permission = ((CommandNodeWithPermission)node).serveressential_getPermission();
+		Identifier permission = ((CommandNodeWithPermission)node).serveressential_getPermission();
 		if(permission == null)
 			src.sendSuccess(() -> formats.esspermCommandPermissionUseVanilla.format(path), false);
 		else
-			src.sendSuccess(() -> formats.esspermCommandPermissionUseModded.format(path, permission), false);
+			src.sendSuccess(() -> formats.esspermCommandPermissionUseModded.format(path, permission.toString()), false);
 		if(recursion) {
 			for(CommandNode<?> child : node.getChildren()) {
 				sendPermission(child, path + "." + child.getName(), src, true);

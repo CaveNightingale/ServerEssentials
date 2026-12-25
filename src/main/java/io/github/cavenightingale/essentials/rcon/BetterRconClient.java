@@ -12,12 +12,14 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-import com.mojang.brigadier.ParseResults;
 import com.mojang.serialization.JsonOps;
 import io.github.cavenightingale.essentials.Essentials;
 import io.github.cavenightingale.essentials.inventory.ServerInventories;
+import io.github.cavenightingale.essentials.mixin.version.ParseBoxResultAccessor;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseBox;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtException;
 import net.minecraft.nbt.ReportedNbtException;
@@ -189,10 +191,11 @@ public class BetterRconClient implements Runnable {
 			BetterRconCommandSource source = new BetterRconCommandSource(this.server, this, requestId);
 			try {
 				String input = Commands.trimOptionalPrefix(command);
-				Commands commands = this.server.getCommands();
-				ParseResults<CommandSourceStack> parse = commands.getDispatcher().parse(input, source.createCommandSourceStack());
-				BetterRconReturnModifier.prepareParseFailure(parse, source);
-				commands.performCommand(parse, input);
+				CommandSourceStack stack = source.createCommandSourceStack();
+				ParseBox.Result result = this.server.getCommands().parseBox().parse(input, ParseContext.of(stack));
+				BetterRconReturnModifier.prepareParseFailure(
+						((ParseBoxResultAccessor) result).serveressentials_getParseResults(), source);
+				Commands.performCommand(stack, result, input);
 			} catch (Throwable t) {
 				source.sendSystemMessage(Component.literal("Error executing: " + command + " (" + t.getMessage() + ")"));
 			} finally {

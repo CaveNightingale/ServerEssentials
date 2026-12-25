@@ -19,7 +19,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.CrashReport;
 import net.minecraft.ReportType;
 import net.minecraft.ReportedException;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -109,8 +108,7 @@ public final class ServerInventories {
 				return 0;
 			}
 		}
-		CommandBuildContext context = CommandBuildContext.simple(this.server.registryAccess(), player.level().enabledFeatures());
-		RemoteInventorySession session = new RemoteInventorySession(this, this.data, player, name, peer, context);
+		RemoteInventorySession session = new RemoteInventorySession(this, this.data, player, name, peer);
 		this.sessions.put(player.getUUID(), session);
 		return session.open() ? 1 : 0;
 	}

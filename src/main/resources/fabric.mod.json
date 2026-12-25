@@ -17,14 +17,14 @@
   },
   "mixins": [
     "serveressentials.mixins.json",
-    "serveressentials.compat.mixins.json"
+    "serveressentials.compat.mixins.json",
+    "serveressentials.version.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.19.5",
+    "fabricloader": ">=0.20.0",
     "fabric-api": "*",
     "minecraft": "~${minecraft_version}",
-    "java": ">=25",
-    "fabric-permissions-api-v0": "*"
+    "java": ">=25"
   },
   "suggests": {
     "floodgate-modded": "*",

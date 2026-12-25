@@ -11,7 +11,7 @@ pluginManagement {
 
 rootProject.name = 'serveressentials'
 
-['26.1', '26.2', '26.3'].each { minecraftVersion ->
+['26.4', '26.4.1'].each { minecraftVersion ->
 	include minecraftVersion
 	project(":${minecraftVersion}").projectDir = file("versions/${minecraftVersion}")
 }

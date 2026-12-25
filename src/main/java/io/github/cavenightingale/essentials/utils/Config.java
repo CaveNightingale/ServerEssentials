@@ -30,6 +30,9 @@ public class Config {
 
 	public static Config loadConfig() {
 		Config loaded = load(Config.class, "config");
+		if (loaded.runOnPermissionLevel < 0) {
+			LOGGER.warn("Invalid runOnPermissionLevel {}: run-on is disabled", loaded.runOnPermissionLevel);
+		}
 		if (loaded.quickMenu == null || loaded.quickMenuWithTpask == null) {
 			Config defaults = new Config();
 			loaded.quickMenu = Objects.requireNonNullElse(loaded.quickMenu, defaults.quickMenu);
@@ -146,6 +149,7 @@ public class Config {
 
 	public Map<String, BetterRconPear> adjacentServers = Map.of();
 
+	/** Minimum OP level (0-4). Use 5 or higher to disable run-on. */
 	public int runOnPermissionLevel = 2;
 
 	public List<QuickMenuEntry> quickMenu;

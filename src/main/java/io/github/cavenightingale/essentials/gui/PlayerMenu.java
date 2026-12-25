@@ -1,12 +1,12 @@
 package io.github.cavenightingale.essentials.gui;
 
 import com.mojang.brigadier.tree.CommandNode;
+import io.github.cavenightingale.essentials.EssentialsCommands;
 import io.github.cavenightingale.essentials.commands.ManCommand;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.compat.FloodgateSupport;
 import io.github.cavenightingale.essentials.gui.MenuDialog.Screen;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -165,7 +165,7 @@ public final class PlayerMenu {
 
 	public boolean canUse(String... path) {
 		CommandSourceStack source = player.createCommandSourceStack();
-		CommandNode<CommandSourceStack> node = source.getServer().getCommands().getDispatcher().getRoot();
+		CommandNode<CommandSourceStack> node = EssentialsCommands.commandRoot(source.getServer());
 		for (String name : path) {
 			node = node.getChild(name);
 			if (node == null || !node.canUse(source)) {

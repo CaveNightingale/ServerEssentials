@@ -1,5 +1,10 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+
 import java.util.Map;
 
 import com.mojang.brigadier.RedirectModifier;
@@ -16,27 +21,24 @@ import io.github.cavenightingale.essentials.mixin.ExecuteCommandInvoker;
 import io.github.cavenightingale.essentials.rcon.BetterRcon;
 import io.github.cavenightingale.essentials.rcon.BetterRconPear;
 import io.github.cavenightingale.essentials.rcon.BetterRconPeers;
+import io.github.cavenightingale.essentials.EssentialsCommands;
 import io.github.cavenightingale.essentials.utils.Config;
 import net.minecraft.commands.CommandResultCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 
 import static io.github.cavenightingale.essentials.rcon.BetterRconReturnModifier.WITH_RETURN_AND_JSON;
-import static io.github.cavenightingale.essentials.utils.CommandPredicates.opLevel;
+import static io.github.cavenightingale.essentials.utils.CommandPredicates.hasOpLevel;
 
 public final class RunOnCommand {
 	public static LiteralArgumentBuilder<CommandSourceStack> build() {
 		LiteralCommandNode<CommandSourceStack> storeRedirect = Commands.literal("run-on-store").build();
-		return Commands.literal("run-on")
-				.requires(source -> {
-					int level = Config.config.runOnPermissionLevel;
-					return opLevel(level >= 0 && level <= 4 ? level : 2).test(source);
-				})
-				.then(Commands.argument("server_name", StringArgumentType.string())
-						.suggests((ctx, suggestions) -> SharedSuggestionProvider.suggest(peers().keySet(), suggestions))
-						.then(Commands.argument("command", StringArgumentType.string())
+		return Commands.literal("run-on").requires(PermissionPredicates.custom(
+				context -> hasOpLevel(context, Config.config.runOnPermissionLevel), false))
+				.then(Commands.argument("server_name", StringArgument.string())
+						.suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(peers().keySet(), builder)))
+						.then(Commands.argument("command", StringArgument.string())
 								.executes(ctx -> run(ctx, null, null))
 								.then(then(null))
 								.then(Commands.literal("store")
@@ -66,7 +68,7 @@ public final class RunOnCommand {
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> then(RedirectModifier<CommandSourceStack> store) {
-		return Commands.literal("then").then(Commands.argument("then_command", StringArgumentType.greedyString())
+		return Commands.literal("then").then(Commands.argument("then_command", StringArgument.greedyString())
 				.executes(ctx -> run(ctx, store, StringArgumentType.getString(ctx, "then_command"))));
 	}
 
@@ -74,7 +76,7 @@ public final class RunOnCommand {
 			String thenCommand) throws CommandSyntaxException {
 		CommandSourceStack source = ctx.getSource().clearCallbacks();
 		// Functions can retain a parsed command across changes to the configured permission level.
-		CommandNode<CommandSourceStack> namespace = source.getServer().getCommands().getDispatcher().getRoot().getChild("serveressentials");
+		CommandNode<CommandSourceStack> namespace = EssentialsCommands.commandRoot(source.getServer()).getChild("serveressentials");
 		if (!namespace.canUse(source) || !namespace.getChild("run-on").canUse(source)) {
 			source.sendFailure(Component.translatable("command.failed"));
 			return 0;

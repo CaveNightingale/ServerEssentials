@@ -13,7 +13,7 @@ import net.minecraft.world.level.gamerules.GameRules;
 
 @Mixin(LargeFireball.class)
 public class FireballMixin {
-	@Redirect(method = "onHit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/gamerules/GameRules;get(Lnet/minecraft/world/level/gamerules/GameRule;)Ljava/lang/Object;"))
+	@Redirect(method = "explode", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/gamerules/GameRules;get(Lnet/minecraft/world/level/gamerules/GameRule;)Ljava/lang/Object;"))
 	private Object serveressentials$ghastGriefing(GameRules instance, GameRule<?> rule) {
 		if (rule == GameRules.MOB_GRIEFING) {
 			return instance.get(Essentials.gameruleGhastGriefing);
@@ -21,7 +21,7 @@ public class FireballMixin {
 		return instance.get(rule);
 	}
 
-	@Redirect(method = "onHit", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/Level$ExplosionInteraction;MOB:Lnet/minecraft/world/level/Level$ExplosionInteraction;"))
+	@Redirect(method = "explode", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/Level$ExplosionInteraction;MOB:Lnet/minecraft/world/level/Level$ExplosionInteraction;"))
 	private Level.ExplosionInteraction serveressentials$ghastExplosionInteraction() {
 		LargeFireball fireball = (LargeFireball) (Object) this;
 		if (fireball.level() instanceof ServerLevel serverLevel && !serverLevel.getGameRules().get(Essentials.gameruleGhastGriefing)) {

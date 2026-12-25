@@ -1,5 +1,9 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+
 import com.google.gson.JsonIOException;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -55,7 +59,7 @@ public class ServerEssentialsCommand {
 					int distance = ctx.getSource().getServer().getPlayerList().getViewDistance();
 					ctx.getSource().sendSuccess(() -> formats.sessViewDistance.format(distance), false);
 					return distance;
-				}).then(Commands.argument("distance", IntegerArgumentType.integer(4, 32)).requires(opLevel(3)).executes(ctx -> {
+				}).then(Commands.argument("distance", IntegerArgument.integer(4, 32)).requires(opLevel(3)).executes(ctx -> {
 					int distance = IntegerArgumentType.getInteger(ctx, "distance");
 					ctx.getSource().getServer().getPlayerList().setViewDistance(distance);
 					ctx.getSource().sendSuccess(() -> formats.sessViewDistanceUpdated.format(distance), true);
@@ -86,9 +90,10 @@ public class ServerEssentialsCommand {
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> betterRcon(CommandDispatcher<CommandSourceStack> dispatcher, String name, boolean json) {
-		return Commands.literal(name)
-				.requires(source -> opLevel(4).test(source)
-						&& ((CommandSourceWithOutput) source).serveressentials_getOutput() instanceof BetterRconCommandSource)
-				.forward(dispatcher.getRoot(), new BetterRconReturnModifier(json), false);
+		return Commands.literal(name).requires(PermissionPredicates.custom(context -> {
+			CommandSourceStack source = context.get(PermissionContext.COMMAND_SOURCE_STACK);
+			return source != null && opLevel(4).test(source)
+					&& ((CommandSourceWithOutput) source).serveressentials_getOutput() instanceof BetterRconCommandSource;
+		}, false)).forward(dispatcher.getRoot(), new BetterRconReturnModifier(json), false);
 	}
 }

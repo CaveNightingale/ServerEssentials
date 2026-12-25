@@ -2,6 +2,7 @@ package io.github.cavenightingale.essentials.gui;
 
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
+import io.github.cavenightingale.essentials.EssentialsCommands;
 import io.github.cavenightingale.essentials.utils.ServerTranslation;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
@@ -154,7 +155,7 @@ public final class MenuDialog {
 				return;
 			}
 			String root = Commands.trimOptionalPrefix(command).split(" ", 2)[0];
-			if (player.level().getServer().getCommands().getDispatcher().getRoot().getChild(root) == null) {
+			if (EssentialsCommands.commandRoot(player.level().getServer()).getChild(root) == null) {
 				menu.showCopyableText(label, formats.guiCopyCommand.format(), command, () -> PlayerMenu.openQuick(player));
 				return;
 			}

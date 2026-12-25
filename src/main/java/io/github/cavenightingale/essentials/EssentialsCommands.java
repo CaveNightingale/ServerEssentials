@@ -26,10 +26,13 @@ import io.github.cavenightingale.essentials.commands.TaskCommand;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
 import io.github.cavenightingale.essentials.commands.WarpCommand;
 import io.github.cavenightingale.essentials.utils.CommandNodeWithPermission;
+import io.github.cavenightingale.essentials.utils.CommandsWithDispatcher;
 import io.github.cavenightingale.essentials.utils.Config;
+import io.github.cavenightingale.essentials.utils.PermissionNodes;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -61,19 +64,37 @@ public class EssentialsCommands {
 		}
 	}
 
+	public static CommandNode<CommandSourceStack> commandRoot(MinecraftServer server) {
+		CommandDispatcher<CommandSourceStack> dispatcher = ((CommandsWithDispatcher) server.getCommands()).serveressentials_getDispatcher();
+		if (dispatcher == null) {
+			throw new IllegalStateException("Commands have not been registered yet");
+		}
+		return dispatcher.getRoot();
+	}
+
 	public static void loadPermission(MinecraftServer server) {
 		// does not apply this in onInitialize to ensure commands are fully registered
-		CommandNode<?> root = server.getCommands().getDispatcher().getRoot();
+		CommandNode<?> root = commandRoot(server);
 		try (Reader reader = new BufferedReader(new FileReader("config/Essentials/permission.json", StandardCharsets.UTF_8))) {
 			HashMap<String, String> perms = Essentials.GSON.fromJson(reader, new TypeToken<HashMap<String, String>>(){}.getType());
+			if (perms == null) {
+				return;
+			}
 			for(Map.Entry<String, String> permNode : perms.entrySet()) {
-				setPerms(root, permNode.getKey(), permNode.getValue());
+				String configured = permNode.getValue();
+				Identifier permission = configured == null ? null : PermissionNodes.parse(configured);
+				if (configured != null && permission == null) {
+					LOGGER.warn("Ignoring invalid permission '{}' for '{}' in permission.json; expected namespace:path",
+							configured, permNode.getKey());
+					continue;
+				}
+				setPerms(root, permNode.getKey(), permission);
 			}
 		} catch (IOException ignored) {
 		}
 	}
 
-	public static void setPerms(CommandNode<?> root, String path, String perm) {
+	public static void setPerms(CommandNode<?> root, String path, Identifier perm) {
 		String[] nodes = path.split("\\.");
 		CommandNode<?> node = root;
 		for(String s : nodes) {
@@ -85,9 +106,9 @@ public class EssentialsCommands {
 	}
 
 	private static void saveCommandPermissions(CommandNode<?> node, String path, HashMap<String, String> map) {
-		String perm = ((CommandNodeWithPermission)node).serveressential_getPermission();
+		Identifier perm = ((CommandNodeWithPermission)node).serveressential_getPermission();
 		if(perm != null) {
-			map.put(path, perm);
+			map.put(path, perm.toString());
 		}
 		for(CommandNode<?>  child : node.getChildren()) {
 			saveCommandPermissions(child, path + "." + child.getName(), map);
@@ -95,7 +116,7 @@ public class EssentialsCommands {
 	}
 
 	public static void saveCommandPermissions(MinecraftServer server) {
-		CommandNode<?> root = server.getCommands().getDispatcher().getRoot();
+		CommandNode<?> root = commandRoot(server);
 		HashMap<String, String> map = new HashMap<>();
 		for(CommandNode<?>  child : root.getChildren()) {
 			saveCommandPermissions(child, child.getName(), map);

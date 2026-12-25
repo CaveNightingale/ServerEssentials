@@ -1,5 +1,7 @@
 package io.github.cavenightingale.essentials.commands;
 
+import net.minecraft.commands.arguments.StringArgument;
+
 import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
 
@@ -25,9 +27,9 @@ public class FWhitelistCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("fwhitelist")
 				.requires(opLevel(3))
-				.then(Commands.literal("add").then(Commands.argument("player", StringArgumentType.greedyString())
+				.then(Commands.literal("add").then(Commands.argument("player", StringArgument.greedyString())
 						.executes(ctx -> execute(ctx, FWhitelistCommand::add))))
-				.then(Commands.literal("remove").then(Commands.argument("player", StringArgumentType.greedyString())
+				.then(Commands.literal("remove").then(Commands.argument("player", StringArgument.greedyString())
 						.executes(ctx -> execute(ctx, FWhitelistCommand::remove)))));
 	}
 

@@ -1,2 +1,2 @@
-ext.fabric_api_version = '0.166.2+26.3'
+ext.fabric_api_version = '0.169.4+26.4'
 apply from: rootProject.file('gradle/minecraft.gradle')

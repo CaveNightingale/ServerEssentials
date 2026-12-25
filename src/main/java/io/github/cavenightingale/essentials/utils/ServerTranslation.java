@@ -50,6 +50,7 @@ public class ServerTranslation {
 	}
 
 	public Node esspermCommandNotFoundToSet = new Node("找不到命令，无法设置权限"),
+			esspermInvalidPermissionNode = new Node("无效的权限节点{}，请使用 namespace:path 格式"),
 			esspermCommandNotFoundToGet = new Node("找不到命令，无法列举权限"),
 			esspermCommandPermissionSetted = new Node("已设置命令{}的权限为{}"),
 			esspermCommandPermissionSettedRecursion = new Node("已递归设置命令{}的权限为{}"),

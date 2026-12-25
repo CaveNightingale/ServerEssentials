@@ -1,5 +1,8 @@
 package io.github.cavenightingale.essentials.inventory;
 
+import net.minecraft.commands.ParseContext;
+import net.minecraft.util.Prediction;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,10 +11,8 @@ import java.util.UUID;
 
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import io.github.cavenightingale.essentials.compat.MinecraftCompat;
 import io.github.cavenightingale.essentials.rcon.BetterRconPear;
 import io.github.cavenightingale.essentials.rcon.InventoryRconConnection;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.arguments.item.ItemPredicateArgument;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -86,15 +87,14 @@ public final class RemoteInventorySession {
 	private boolean closing;
 
 	public RemoteInventorySession(ServerInventories inventories, InventoryData data, ServerPlayer player, String name,
-			BetterRconPear peer, CommandBuildContext context) throws CommandSyntaxException {
+			BetterRconPear peer) throws CommandSyntaxException {
 		this.inventories = inventories;
 		this.data = data;
 		this.player = player;
 		this.name = name;
 		this.peer = peer;
-		ItemPredicateArgument argument = ItemPredicateArgument.itemPredicate(context);
-		this.rules = new Rules(parse(argument, peer.inventory().in()), parse(argument, peer.inventory().out()), peer.inventory().recursive());
-		this.appearance = InventoryAppearance.create(name, peer.inventory(), context);
+		this.rules = new Rules(parse(player, peer.inventory().in()), parse(player, peer.inventory().out()), peer.inventory().recursive());
+		this.appearance = InventoryAppearance.create(name, peer.inventory(), player);
 		this.initialMenu = player.containerMenu;
 		this.connection = new InventoryRconConnection(inventories::dispatch, peer, this::response, this::disconnected);
 	}
@@ -357,7 +357,7 @@ public final class RemoteInventorySession {
 			ItemStack remaining = accepted && !completed.cursor() && !completed.withdrawal().isEmpty()
 					? InventoryData.insertFromBottomRight(items, returned) : InventoryData.insert(items, returned);
 			if (!remaining.isEmpty()) {
-				MinecraftCompat.drop(this.player, remaining);
+				this.player.drop(remaining, false, Prediction.SERVER_ONLY);
 			}
 			this.player.getInventory().setChanged();
 		}
@@ -468,14 +468,14 @@ public final class RemoteInventorySession {
 		}
 	}
 
-	private static List<ItemPredicateArgument.Result> parse(ItemPredicateArgument argument, List<String> configured) throws CommandSyntaxException {
+	private static List<ItemPredicateArgument.Result> parse(ServerPlayer player, List<String> configured) throws CommandSyntaxException {
 		if (configured == null) {
 			return List.of();
 		}
 		List<ItemPredicateArgument.Result> results = new ArrayList<>();
 		for (String entry : configured) {
 			StringReader reader = new StringReader(entry == null ? "" : entry.strip());
-			results.add(argument.parse(reader));
+			results.add(ItemPredicateArgument.INSTANCE.parse(reader, ParseContext.of(player)));
 			if (reader.canRead()) {
 				throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownArgument().createWithContext(reader);
 			}
