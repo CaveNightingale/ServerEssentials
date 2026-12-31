@@ -9,12 +9,12 @@ import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(ServerLoginPacketListenerImpl.class)
 public abstract class FloodgateLoginMixin implements FloodgateLogin {
-	@Shadow private GameProfile authenticatedProfile;
+	@Shadow private GameProfile resolvedUserProfile;
 	@Unique private boolean serveressentials_sentFloodgateQuery;
 
 	@Override
 	public GameProfile serveressentials_getAuthenticatedProfile() {
-		return authenticatedProfile;
+		return resolvedUserProfile;
 	}
 
 	@Override

@@ -27,10 +27,6 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.gamerules.GameRule;
-import net.minecraft.world.level.gamerules.GameRuleCategory;
 
 public class Essentials implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger("ServerEssentials");
@@ -48,9 +44,6 @@ public class Essentials implements ModInitializer {
 			})
 			.registerTypeAdapter(Warps.Warp.class, new Warps.Adapter())
 			.registerTypeAdapter(ServerTranslation.Node.class, new ServerTranslation.Adapter()).create();
-	public static GameRule<Boolean> gameruleCreeperGriefing;
-	public static GameRule<Boolean> gameruleEndermanGriefing;
-	public static GameRule<Boolean> gameruleGhastGriefing;
 
 	@Override
 	public void onInitialize() {
@@ -70,12 +63,5 @@ public class Essentials implements ModInitializer {
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, _ignored0, _ignored1) -> EssentialsCommands.loadPermission(server));
 		ServerInventories.register();
 		BetterRcon.register();
-
-		gameruleCreeperGriefing = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MOBS)
-				.buildAndRegister(Identifier.withDefaultNamespace("creeper_griefing"));
-		gameruleEndermanGriefing = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MOBS)
-				.buildAndRegister(Identifier.withDefaultNamespace("enderman_griefing"));
-		gameruleGhastGriefing = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MOBS)
-				.buildAndRegister(Identifier.withDefaultNamespace("ghast_griefing"));
 	}
 }
