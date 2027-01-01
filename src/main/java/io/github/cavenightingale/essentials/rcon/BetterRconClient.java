@@ -8,14 +8,18 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.cavenightingale.essentials.Essentials;
 import io.github.cavenightingale.essentials.inventory.ServerInventories;
 import io.github.cavenightingale.essentials.mixin.version.ParseBoxResultAccessor;
+import net.minecraft.CrashReport;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.ParseBox;
@@ -96,6 +100,8 @@ public class BetterRconClient implements Runnable {
 					this.sendInventory(packet.id(), response);
 				} else if (packet.type() == SERVERDATA_INVENTORY_AUTH) {
 					this.authenticateInventory(packet);
+				} else if (packet.type() == SERVERDATA_CHAT) {
+					this.handleChat(packet);
 				} else {
 					this.handle(packet.id(), packet.type(), packet.text());
 				}
@@ -107,6 +113,32 @@ public class BetterRconClient implements Runnable {
 		} finally {
 			this.stop();
 		}
+	}
+
+	private void handleChat(Packet packet) {
+		if (!this.authed) {
+			return;
+		}
+		this.server.execute(() -> {
+			Component message;
+			try {
+				String json = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(packet.body())).toString();
+				message = ComponentSerialization.CODEC.parse(this.server.registryAccess().createSerializationContext(JsonOps.INSTANCE),
+						JsonParser.parseString(json)).getOrThrow();
+			} catch (RuntimeException | CharacterCodingException exception) {
+				CrashReport report = CrashReport.forThrowable(exception, "Parsing cross-server chat message");
+				var category = report.addCategory("BetterRCON chat packet");
+				category.setDetail("Connection", this.name);
+				category.setDetail("Request ID", packet.id());
+				category.setDetail("Payload size in bytes", packet.body().length);
+				BetterRconPeers peers = BetterRcon.peers();
+				if (peers != null) {
+					peers.recordChatCrash(report);
+				}
+				return;
+			}
+			this.server.getPlayerList().broadcastSystemMessage(message, false);
+		});
 	}
 
 	private void handle(int id, int type, String body) {

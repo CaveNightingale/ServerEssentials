@@ -16,11 +16,14 @@ import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.cavenightingale.essentials.Essentials;
+import net.minecraft.CrashReport;
+import net.minecraft.ReportedException;
 import net.minecraft.commands.CommandResultCallback;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -34,24 +37,55 @@ public final class BetterRconPeers {
 
 	private final MinecraftServer server;
 	private final Map<Endpoint, Connection> connections = new HashMap<>();
+	private final AtomicReference<CrashReport> chatCrash = new AtomicReference<>();
 	private boolean stopped;
 
 	private record Endpoint(String host, int port, String password) {}
 
-	private record Request(String command, Consumer<Component> output, CommandResultCallback result) {}
+	private sealed interface Outbound permits Request, Chat {}
+
+	private record Request(String command, Consumer<Component> output, CommandResultCallback result) implements Outbound {}
+
+	private record Chat(byte[] packet) implements Outbound {}
 
 	BetterRconPeers(MinecraftServer server) {
 		this.server = server;
 	}
 
-	public synchronized void execute(String name, BetterRconPear peer, String command,
+	public void execute(String name, BetterRconPear peer, String command,
 			Consumer<Component> output, CommandResultCallback result) {
+		this.submit(name, peer, new Request(command, output, result));
+	}
+
+	public void sendChat(String name, BetterRconPear peer, byte[] body) {
+		try {
+			this.submit(name, peer, new Chat(encode(0, SERVERDATA_CHAT, body)));
+		} catch (ArithmeticException exception) {
+			CrashReport report = CrashReport.forThrowable(exception, "Encoding cross-server chat packet");
+			var category = report.addCategory("BetterRCON chat packet");
+			category.setDetail("Peer", name);
+			category.setDetail("Payload size in bytes", body.length);
+			this.recordChatCrash(report);
+		}
+	}
+
+	public void recordChatCrash(CrashReport report) {
+		this.chatCrash.compareAndSet(null, report);
+	}
+
+	public void throwPendingChatCrash() {
+		CrashReport report = this.chatCrash.getAndSet(null);
+		if (report != null) {
+			throw new ReportedException(report);
+		}
+	}
+
+	private synchronized void submit(String name, BetterRconPear peer, Outbound request) {
 		if (this.stopped) {
 			return;
 		}
 		Endpoint endpoint = new Endpoint(peer.host(), peer.port(), peer.password());
 		Connection connection = this.connections.get(endpoint);
-		Request request = new Request(command, output, result);
 		if (connection == null) {
 			connection = new Connection(name, endpoint);
 			this.connections.put(endpoint, connection);
@@ -76,7 +110,7 @@ public final class BetterRconPeers {
 		private final String name;
 		private final Endpoint endpoint;
 		private final Socket socket = new Socket();
-		private final BlockingQueue<Request> requests = new LinkedBlockingQueue<>();
+		private final BlockingQueue<Outbound> requests = new LinkedBlockingQueue<>();
 		private final Map<Integer, Request> pending = new ConcurrentHashMap<>();
 		private final Thread writer;
 		private boolean closed;
@@ -109,14 +143,15 @@ public final class BetterRconPeers {
 
 				int nextId = 1;
 				while (!Thread.currentThread().isInterrupted()) {
-					Request request = this.requests.take();
+					Outbound outgoing = this.requests.take();
+					if (outgoing instanceof Chat chat) {
+						writePacket(output, chat.packet());
+						continue;
+					}
+					Request request = (Request) outgoing;
 					int id = nextId;
 					nextId = nextId == Integer.MAX_VALUE ? 1 : nextId + 1;
 					byte[] packet = encode(id, SERVERDATA_EXECCOMMAND, request.command());
-					if (packet.length - Integer.BYTES > MAX_PACKET_SIZE) {
-						Essentials.LOGGER.warn("[BetterRCON] Command for peer {} exceeds packet size limit", this.name);
-						continue;
-					}
 					if (this.pending.putIfAbsent(id, request) != null) {
 						throw new IOException("Too many pending requests");
 					}

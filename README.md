@@ -46,7 +46,7 @@
 * /serveressentials update 将配置文件更新到最新版本的格式
 * `/serveressentials run-on <server_name> "command" [store result|success ...] [then <command>]` 异步执行邻接服务器上的命令。受理时立即返回 1，服务器未配置或命令未获允许时返回 0。对端返回后在本服写入可选的存储目标，再以原命令来源执行可选的 `then` 命令。
 
-邻接服务器在 `config/Essentials/config.json` 中配置。为某一项填写 `velocityName` 后，主菜单的「其他子服」会列出该名称，Java 版点击后由客户端发送 `/server <velocityName>`。基岩版按钮提供预填的命令，可以复制到聊天栏执行。名称需与 Velocity 中注册的名称一致。未设置或留空的子服不会出现在列表。
+邻接服务器在 `config/Essentials/config.json` 中配置。为某一项填写 `velocityName` 后，主菜单的「其他子服」会列出该名称，Java 版点击后由客户端发送 `/server <velocityName>`。基岩版按钮提供预填的命令，可以复制到聊天栏执行。使用 Velocity 时，名称需与代理中注册的名称一致。未设置或留空的子服不会出现在列表。
 
 功能开关也位于 `config/Essentials/config.json`。以下开关默认都是 `false`，改动后重启服务端生效。
 
@@ -98,6 +98,33 @@ serveressentials run-on survival "time query day" store result score #remote day
 连接会复用到关服或对端断开。连接失败会写入日志，本次请求到此结束，无存储或 `then` 操作。每条连接保留最近 256 个已完成请求的输出路由，用于转发迟到的输出。
 
 BetterRcon 客户端可用 `/serveressentials better-rcon-with-return-and-json time query day` 获取原始聊天组件。类型 5 的包体为 UTF-8 JSON。`better-rcon-with-return` 也直接接子命令。两个返回命令都使用同一种类型 3 包体，先发送 4 字节小端有符号整数，再发送 1 字节成功标志（0 或 1）。
+
+### 原版换服 `/server`
+
+在 `config/Essentials/config.json` 的 `adjacentServers` 中配置换服入口。`/server` 列出当前客户端可用的目标，`/server <名称>` 使用邻接服务器的配置键并支持 Tab 补全。Java 版可点击列表中的服名切换。
+
+```json
+{
+  "adjacentServers": {
+    "survival": {
+      "transferHost": "survival.example.net",
+      "transferPort": 25565,
+      "bedrockTransferHost": "bedrock-survival.example.net",
+      "bedrockTransferPort": 19132
+    }
+  }
+}
+```
+
+`transferHost` 是 Java 玩家可达的地址，目标服需设 `accepts-transfers=true`。`bedrockTransferHost` 是基岩版玩家可达的 Geyser 地址，由 Floodgate 发起换服。两个端口字段使用无符号整数，有效值为 1 至 65535，省略时分别使用 25565 和 19132。
+
+列表和错误提示可在 `config/Essentials/translation.json` 中通过 `serverTargets`、`serverTargetSeparator`、`serverNoTargets`、`serverUnavailable` 和 `serverTransferFailed` 修改。可用 `/serveressentials reload` 应用配置和翻译。
+
+### 跨服公聊
+
+在 `adjacentServers` 的目标项中设置 `chat: true`，本服通过该项的 `host`、`port` 和 `password` 把普通公聊发送给对端 BetterRcon。需要双向互通时，两服各自配置对方。玩家在对端聊天栏中会看到来源前缀。
+
+在发言所在服创建 UTF-8 文件 `config/Essentials/manpages/_server_chat_prefix.txt`，使用 `/man` 的文本语法。比如生存服可以填写 `\color(gray){[生存]} `，末尾空格用来隔开前缀和玩家名。`\player{}` 可插入发言者名称。缺少文件时使用 `[跨服] `，空文件表示空前缀。可用 `/serveressentials reload` 重载。
 
 ### 工程列表
 

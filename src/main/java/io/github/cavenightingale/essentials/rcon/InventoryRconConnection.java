@@ -23,6 +23,7 @@ import static io.github.cavenightingale.essentials.rcon.BetterRconProtocol.*;
 
 public final class InventoryRconConnection {
 	private static final int TIMEOUT_MS = 5_000;
+	private static final long INVENTORY_NBT_QUOTA = 4L << 20;
 
 	private final Consumer<Runnable> dispatch;
 	private final BetterRconPear peer;
@@ -131,15 +132,12 @@ public final class InventoryRconConnection {
 	public static byte[] encodeInventory(int id, int type, CompoundTag tag) throws IOException {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		NbtIo.writeUnnamedTag(tag, new DataOutputStream(bytes));
-		if (bytes.size() > MAX_PACKET_SIZE - 10) {
-			throw new IOException("Inventory packet exceeds the BetterRCON size limit");
-		}
 		return encode(id, type, bytes.toByteArray());
 	}
 
 	public static CompoundTag decodeInventory(byte[] bytes) throws IOException {
 		DataInputStream input = new DataInputStream(new ByteArrayInputStream(bytes));
-		CompoundTag tag = NbtIo.read(input, NbtAccounter.create(MAX_PACKET_SIZE * 4L));
+		CompoundTag tag = NbtIo.read(input, NbtAccounter.create(INVENTORY_NBT_QUOTA));
 		if (input.available() != 0) {
 			throw new IOException("Unexpected trailing inventory packet data");
 		}

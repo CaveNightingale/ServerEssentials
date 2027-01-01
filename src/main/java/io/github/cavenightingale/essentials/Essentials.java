@@ -13,6 +13,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 
+import io.github.cavenightingale.essentials.chat.CrossServerChat;
 import io.github.cavenightingale.essentials.compat.FloodgateFix;
 import io.github.cavenightingale.essentials.gui.QuickMenu;
 import io.github.cavenightingale.essentials.commands.TpaCommand;
@@ -63,5 +64,6 @@ public class Essentials implements ModInitializer {
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, _ignored0, _ignored1) -> EssentialsCommands.loadPermission(server));
 		ServerInventories.register();
 		BetterRcon.register();
+		CrossServerChat.register();
 	}
 }

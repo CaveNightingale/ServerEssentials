@@ -20,6 +20,7 @@ import io.github.cavenightingale.essentials.commands.FWhitelistCommand;
 import io.github.cavenightingale.essentials.commands.HomeCommand;
 import io.github.cavenightingale.essentials.commands.ManCommand;
 import io.github.cavenightingale.essentials.commands.MiscCommand;
+import io.github.cavenightingale.essentials.commands.ServerCommand;
 import io.github.cavenightingale.essentials.commands.ServerEssentialsCommand;
 import io.github.cavenightingale.essentials.commands.ServerInventoryCommand;
 import io.github.cavenightingale.essentials.commands.TaskCommand;
@@ -46,6 +47,7 @@ public class EssentialsCommands {
 			FWhitelistCommand.register(dispatcher);
 		}
 		ServerEssentialsCommand.register(dispatcher);
+		ServerCommand.register(dispatcher);
 		ServerInventoryCommand.register(dispatcher);
 		ManCommand.register(dispatcher);
 		if (Config.config.taskEnabled) {

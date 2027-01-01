@@ -10,6 +10,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import io.github.cavenightingale.essentials.Essentials;
 import io.github.cavenightingale.essentials.EssentialsCommands;
+import io.github.cavenightingale.essentials.chat.CrossServerChat;
 import io.github.cavenightingale.essentials.misc.CommandSourceWithOutput;
 import io.github.cavenightingale.essentials.misc.Skull;
 import io.github.cavenightingale.essentials.rcon.BetterRconCommandSource;
@@ -50,6 +51,7 @@ public class ServerEssentialsCommand {
 				.then(Commands.literal("reload").requires(opLevel(4)).executes(ctx -> {
 					formats = Config.load(ServerTranslation.class, "translation");
 					Config.reload();
+					CrossServerChat.reload();
 					Warps.warps = Config.load(Warps.class, "warps");
 					EssentialsCommands.resendCommandTree(ctx.getSource().getServer());
 					ctx.getSource().sendSuccess(() -> formats.sessReloaded.format(), true);

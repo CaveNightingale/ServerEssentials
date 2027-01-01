@@ -16,4 +16,8 @@ public final class FloodgateSupport {
 	public static boolean isBedrock(UUID uuid) {
 		return isInstalled() && FloodgateApi.getInstance().isFloodgatePlayer(uuid);
 	}
+
+	public static boolean transfer(UUID uuid, String host, int port) {
+		return isInstalled() && FloodgateApi.getInstance().transferPlayer(uuid, host, port);
+	}
 }
